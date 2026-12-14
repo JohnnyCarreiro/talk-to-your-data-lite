@@ -3,8 +3,13 @@
 //! Streams `/chat/completions` with tool calling: text deltas go to a callback as they
 //! arrive; the result carries the full text, the assembled tool calls and the finish reason. Models are tried
 //! in order: if one fails before producing output, the next one is used.
+//!
+//! Free models queue: a stream may stay silent for a long while. Two idle timeouts keep a
+//! stalled stream from hanging the chat: no first chunk within `first_chunk_secs` moves on
+//! to the next model; silence longer than `idle_secs` after output started is an error.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use laravel::config::Section;
 use laravel::http::client;
@@ -35,6 +40,14 @@ pub struct LlmConfig {
     /// Max agent steps (LLM calls) per user message.
     #[env("LLM_MAX_STEPS", default = 8)]
     pub max_steps: usize,
+
+    /// Seconds to wait for a model's first chunk before trying the next model.
+    #[env("LLM_FIRST_CHUNK_TIMEOUT_SECS", default = 60)]
+    pub first_chunk_secs: u64,
+
+    /// Seconds of silence tolerated once a model started answering.
+    #[env("LLM_IDLE_TIMEOUT_SECS", default = 90)]
+    pub idle_secs: u64,
 }
 
 /// One message of the conversation, in the OpenAI wire format.
@@ -184,20 +197,25 @@ where
             "messages": messages,
             "tools": tools_json,
         });
-        let response = client::post(format!("{}/chat/completions", config.base_url.trim_end_matches('/')))
+        let first_chunk = Duration::from_secs(config.first_chunk_secs);
+        let idle = Duration::from_secs(config.idle_secs);
+        let request = client::post(format!("{}/chat/completions", config.base_url.trim_end_matches('/')))
             .token(key)
             .json(body)
-            .stream()
-            .await;
+            .stream();
 
-        let response = match response {
-            Ok(r) if r.successful() => r,
-            Ok(r) => {
+        let response = match tokio::time::timeout(first_chunk, request).await {
+            Ok(Ok(r)) if r.successful() => r,
+            Ok(Ok(r)) => {
                 last_error = format!("{model}: HTTP {}", r.status());
                 continue;
             }
-            Err(e) => {
+            Ok(Err(e)) => {
                 last_error = format!("{model}: {e}");
+                continue;
+            }
+            Err(_) => {
+                last_error = format!("{model}: no response in {}s", config.first_chunk_secs);
                 continue;
             }
         };
@@ -209,7 +227,21 @@ where
         let mut text = String::new();
 
         loop {
-            let event = match events.try_next().await {
+            let wait = if produced { idle } else { first_chunk };
+            let next = match tokio::time::timeout(wait, events.try_next()).await {
+                Ok(next) => next,
+                Err(_) if !produced => {
+                    last_error = format!("{model}: no output in {}s", config.first_chunk_secs);
+                    break;
+                }
+                Err(_) => {
+                    return Err(LlmError::Stream(format!(
+                        "{model} stopped responding for {}s, please try again",
+                        config.idle_secs
+                    )));
+                }
+            };
+            let event = match next {
                 Ok(Some(event)) => event,
                 Ok(None) => break,
                 Err(e) if !produced => {
