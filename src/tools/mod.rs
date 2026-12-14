@@ -4,6 +4,7 @@
 
 pub mod catalog;
 mod charts;
+pub mod drilldown;
 mod next_steps;
 mod sql;
 

@@ -17,6 +17,8 @@ pub fn configure() -> ApplicationBuilder {
             ("CACHE_STORE", "memory"),
             ("FEATURE_STORE", "memory"),
             ("INERTIA_SSR", "false"),
+            ("LLM_API_KEY", "test-key"),
+            ("LLM_BASE_URL", "https://openrouter.ai/api/v1"),
             ("MAIL_MAILER", "log"),
             ("OTEL_SDK_DISABLED", "true"),
             ("QUEUE_CONNECTION", "sync"),
