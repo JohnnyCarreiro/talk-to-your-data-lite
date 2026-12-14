@@ -25,7 +25,7 @@ pub struct LlmConfig {
     /// Models in order of preference; the next one is a fallback.
     #[env(
         "LLM_MODELS",
-        default = "nvidia/nemotron-3-ultra-550b-a55b:free,nvidia/nemotron-3.5-super-vl:free,z-ai/glm-5.3:free"
+        default = "nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free"
     )]
     pub models_csv: String,
 
