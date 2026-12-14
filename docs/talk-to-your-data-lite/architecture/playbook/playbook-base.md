@@ -410,7 +410,7 @@ Bootstrap commits also include `.github/workflows/`. Ready-to-use workflows live
 - `rust-ci.yml` — `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --workspace`. Triggers on PRs targeting `main`/`dev` and on direct pushes to those branches.
 - `lint-and-typecheck-ts.yml` — `bun run lint` (Biome), `bun run typecheck`, `bun test`. Same triggers.
 
-Pick the workflow(s) for the chosen `__lang__`, copy them into the new project's `.github/workflows/`, and commit in the bootstrap window. **Every PR opened after bootstrap must run these workflows green before merge.**
+Pick the workflow(s) for the chosen languages (Rust + TypeScript), copy them into the new project's `.github/workflows/`, and commit in the bootstrap window. **Every PR opened after bootstrap must run these workflows green before merge.**
 
 Branch protection on `main` (and on `dev` after bootstrap) should require the relevant CI to pass — configured in the GitHub repo settings, not in code, but documented in the project's `dev-pipeline/README.md` (large tier) or `sad.md` "Operational concerns" section.
 

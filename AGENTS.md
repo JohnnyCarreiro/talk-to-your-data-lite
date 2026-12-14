@@ -1,22 +1,11 @@
 # AGENTS.md — Talk to Your Data Lite (project root)
 
-<!--
-This is the project-root AGENTS.md template. Fill in the bracketed slots and trim
-sections that don't apply to your tier (a prototype doesn't need bounded contexts;
-a small project doesn't need outbox guidance). Cross-link to architecture/ docs as
-they materialize.
-
-`CLAUDE.md` should be a symlink to this file: `ln -s AGENTS.md CLAUDE.md`. The
-same trick works for any other agent that wants its own filename
-(`ln -s AGENTS.md .cursorrules`, etc.).
--->
 
 Read this before writing any code. Conventions are normative; deviate only by flagging in chat first.
 
 ## What this repo is
 
-<!-- One sentence on what the project is and the broad shape (monorepo? single binary? service + ui?). -->
-Talk to Your Data Lite — <one-line description>. <Stack summary, e.g. "Turborepo + Bun + Cargo workspace" or "single Rust binary" or "Next.js app">.
+Talk to Your Data Lite — a "talk to your business data" demo: a chat agent that answers with interactive BI components (KPIs, charts, tables) over the Contoso V2 retail dataset. Single Laravel Rust app (Rust + Inertia/React/TypeScript/Tailwind/Vite Plus), DuckDB for analytics, SQLite for app state. Throwaway showcase built for portfolio screenshots and video; it is **not** the base of a product.
 
 Canonical architecture docs live under `docs/talk-to-your-data-lite/architecture/` — kept in sync with the code. If something there is wrong or outdated, flag in chat or open a PR; never let code and docs diverge silently.
 
@@ -33,9 +22,9 @@ This project follows the conventions in `docs/talk-to-your-data-lite/architectur
 | Feature : FRD | 1 : 1 | a Feature **is** the realization of one FRD |
 | Task | = DAYS (1–2d) | smallest management unit; internal checklist = HOURS. XP/kanban-flow, not Scrum |
 
-- **Tier**: <prototype | small | medium | large> — see playbook §21 (layered application).
-- **Feature placement mode**: <B — epic-bound (default) | C — flat | A — sprint overlay> — see playbook §23. The feature card is the ref-based file `roadmap/03-features/<NNN>-<slug>.md` (one Feature = one FRD; the FRD spec stays in `architecture/frds/`; the code is the Act in the source tree). Mode B (project default) fits 1–2 contributors running kanban-flow; Mode C is prototype-tier flow without the epic/sprint apparatus; Mode A adds a `sprints/sprint-NN/` overlay over the roadmap when 3+ contributors / capacity-bound.
-- **Sprint planning**: <separate `planning.md` (Mode A, medium+) | section in sprint README (Mode A, small/prototype) | collapsed into the active epic's README (Modes B/C)>.
+- **Tier**: prototype — see playbook §21 (layered application).
+- **Feature placement mode**: C — flat — see playbook §23. The feature card is the ref-based file `roadmap/03-features/<NNN>-<slug>.md` (one Feature = one FRD; the FRD spec stays in `architecture/frds/`; the code is the Act in the source tree). Mode B (project default) fits 1–2 contributors running kanban-flow; Mode C is prototype-tier flow without the epic/sprint apparatus; Mode A adds a `sprints/sprint-NN/` overlay over the roadmap when 3+ contributors / capacity-bound.
+- **Sprint planning**: collapsed into the active epic's README (Mode C).
 - **Documentation language**: English (default). Override only with a one-line justification, e.g.: `pt_BR — client mandate; code and code-comments stay in English`. See playbook §24. Code is always English — no override possible.
 - **Active artefacts** (check what's currently in use; cross-reference promotion triggers in playbook §22):
   - [ ] `architecture/sdds/` — flat files `sdd-<slug>.md`, the bible of a coherent domain (an Epic references one via `sdd:`). See promotion trigger (3+ ADRs on a context, etc.)
@@ -86,7 +75,7 @@ In order, when starting a session here:
 1. This `AGENTS.md` — declarations + project-specific overrides.
 2. `docs/talk-to-your-data-lite/methodology.md` — operating guide (narrative): lifecycle, Day 1 onboarding, Day N feature loop, common recipes, FAQ.
 3. `docs/talk-to-your-data-lite/architecture/playbook/playbook-base.md` — normative language-agnostic conventions.
-4. `docs/talk-to-your-data-lite/architecture/playbook/playbook-__lang__.md` — stack-specific rules and examples.
+4. `docs/talk-to-your-data-lite/architecture/playbook/playbook-rust.md` and `playbook-ts.md` — stack-specific rules and examples. Framework conventions: `docs/talk-to-your-data-lite/architecture/playbook/laravel-rust-skeleton-AGENTS.md` (upstream skeleton guide) and the skills in `.agents/skills/` (read the installed framework docs; never guess Laravel Rust APIs from Laravel PHP).
 5. `docs/talk-to-your-data-lite/architecture/sad.md` (or `srs+sad.md` for prototype tier) — system architecture.
 6. `docs/talk-to-your-data-lite/architecture/srs.md` (medium+) — requirements contract.
 7. `docs/talk-to-your-data-lite/architecture/adrs/` — locked-in decisions; check before deviating.
@@ -96,24 +85,16 @@ In order, when starting a session here:
 
 If a decision in an ADR conflicts with what you intend to do, either follow the ADR or flag the discrepancy. Never silently deviate.
 
-## Bounded contexts
-
-<!-- Medium / large only. Delete this section for prototype / small. -->
-<!-- List the contexts and their owning crate/package. Example: -->
-
-| # | Context | Role | Owns |
-|---|---------|------|------|
-| 1 | <name> | <one-line role> | `<path/to/crate-or-package>` |
-
-See `docs/talk-to-your-data-lite/architecture/sad.md` for context boundaries; `docs/talk-to-your-data-lite/architecture/sdds/sdd-<slug>.md` (flat file) for the tactical design of each domain (an Epic references it via `sdd:`), and `docs/talk-to-your-data-lite/architecture/frds/frd-<slug>.md` for each functionality's "what" (1:1 with a Feature).
-
 ## Key directories
 
 | Path | Purpose |
 |------|---------|
-| <!-- e.g. `apps/<app>` --> | <!-- responsibility --> |
-| <!-- e.g. `crates/<context>` --> | <!-- responsibility --> |
-| <!-- e.g. `packages/<pkg>` --> | <!-- responsibility --> |
+| `src/` | Laravel Rust app: routes, handlers, middleware, config, models. |
+| `src/routes/` | `web.rs` (Inertia pages), `api.rs` (chat JSON + SSE API, `/api`). |
+| `resources/js/` | React + TypeScript: Inertia pages, chat UI, GenUI renderers. |
+| `database/` | App DB (SQLite) migrations and seeders. |
+| `data/` | Contoso V2 Parquet + DuckDB file (generated; git-ignored). |
+| `tests/` | `#[laravel::test]` feature tests and component tests. |
 | `docs/talk-to-your-data-lite/` | Architecture, playbooks, sprint cards. |
 | `.github/workflows/` | CI: lint, typecheck, tests on every PR (see playbook §17.4). |
 
@@ -121,16 +102,14 @@ See `docs/talk-to-your-data-lite/architecture/sad.md` for context boundaries; `d
 
 ### Code style
 
-<!-- Pin the formatter / linter and any non-default settings. Examples: -->
-- **Lint + format**: <e.g. `cargo fmt --check` + `cargo clippy -- -D warnings`, or Biome `bun run lint`>.
-- **Indentation**: <e.g. 4 spaces (Rust) / 2 spaces (TS, JSON, YAML, MD)>.
+- **Lint + format**: `cargo fmt --check` + `cargo clippy --all-targets -- -D warnings`; frontend `npm run check` (Vite Plus) + `npm run types:check`.
+- **Indentation**: 4 spaces (Rust, TS per skeleton `vite.config.ts` fmt), 2 spaces (JSON, YAML, MD).
 
 ### Commits
 
 Conventional Commits per playbook §16.1. Scopes for this repo:
 
-<!-- List the scopes you actually use. Trim until accurate. Examples: -->
-`<scope-1>`, `<scope-2>`, `(meta)`, `(docs)`, `(ci)`.
+`(app)`, `(agent)`, `(llm)`, `(data)`, `(ui)`, `(meta)`, `(docs)`, `(ci)`.
 
 ### Branching
 
@@ -145,14 +124,13 @@ Until the `EPIC-001 — bootstrap` epic closes (its `exits_with` all checked), d
 
 ### Errors
 
-<!-- Pin the error pattern for this stack. Examples: -->
 - **Rust**: `thiserror` + one enum per module. No `anyhow` in domain/application; only in `main.rs`.
 - **TypeScript**: `Result<T, E>` pattern (or whatever the playbook-ts addendum specifies). No throwing for expected control flow.
 
 ### Tests
 
 - Unit tests next to the code; integration tests in a top-level `tests/` directory (or `__tests__/`).
-- One command per module: `<e.g. cargo test -p <crate>` / `bun test packages/<pkg>>`.
+- `cargo test` (Rust) · `npm run types:check` (TS) · `npm run eval` (tool-selection eval against the LLM) · `npm run qa` (scripted conversations).
 
 ## Definition of Done
 
@@ -197,22 +175,18 @@ A card is **not** Done until every applicable box is checked.
 
 ```bash
 # Initial setup (run once after clone)
-<install-deps-command>          # e.g. bun install / cargo build
-<env-setup-command>             # e.g. cp .env.example .env
-<infra-up-command>              # e.g. docker compose up -d (if applicable)
+npm install && cargo build
+cp .env.example .env && cargo run -- key:generate && cargo run -- migrate
 
 # Day-to-day
-<dev-command>                   # e.g. bun run dev / cargo run
-<test-command>                  # e.g. bun test / cargo test --workspace
-<lint-command>                  # e.g. bun run lint / cargo clippy
+npm run dev                     # server (SERVER_PORT, default 3333) + queue + Vite (VITE_PORT, default 3000)
+cargo test
+cargo clippy --all-targets && npm run check
 ```
 
 ## Skills
 
-<!-- List any custom Claude Code skills under `.claude/skills/`. Delete the
-section if there are none. -->
-
-- `.claude/skills/<skill-name>/` — <one-line purpose>.
+- `.agents/skills/` — upstream Laravel Rust skills (framework docs lookup, database, Inertia, auth, testing, queues, validation, upgrading). Load the relevant one before touching that area.
 
 ## Things to NOT do
 

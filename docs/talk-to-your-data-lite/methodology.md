@@ -6,7 +6,7 @@ This is the **narrative** companion to:
 
 - `AGENTS.md` (repo root) — **declarations** for this project: tier, feature placement mode, active artefacts.
 - `architecture/playbook/playbook-base.md` — **normative rules** (code shape, errors, naming, branching, releases).
-- `architecture/playbook/playbook-__lang__.md` — **stack-specific** rules for __lang__.
+- `architecture/playbook/playbook-rust.md` + `playbook-ts.md` — **stack-specific** rules for Rust and TypeScript.
 
 If anything here conflicts with `playbook-base.md`, the playbook wins. Flag the discrepancy.
 
@@ -119,7 +119,7 @@ Read in this order. Resist the urge to skim.
 
 1. **`AGENTS.md`** (repo root) — declarations: tier, feature placement mode, active artefacts. **The most project-specific document.**
 2. **`docs/talk-to-your-data-lite/architecture/playbook/playbook-base.md`** — language-agnostic rules. §21 (layered table), §22 (promotion triggers), §23 (modes), §24 (**language convention** — non-negotiable for code; declarable for docs), §25 (portability).
-3. **`docs/talk-to-your-data-lite/architecture/playbook/playbook-__lang__.md`** — stack-specific examples and idioms.
+3. **`docs/talk-to-your-data-lite/architecture/playbook/playbook-rust.md` + `playbook-ts.md`** — stack-specific examples and idioms.
 4. **`docs/talk-to-your-data-lite/architecture/sad.md`** (or `srs+sad.md` at prototype/small) — architecture overview. Get the context map and cross-cutting concerns.
 5. **`docs/talk-to-your-data-lite/architecture/srs.md`** (medium+) — requirements contract.
 6. **`docs/talk-to-your-data-lite/architecture/adrs/`** — locked-in decisions. Skim titles; read those touching the area you'll work in.
