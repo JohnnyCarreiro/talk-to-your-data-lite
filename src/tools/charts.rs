@@ -324,6 +324,10 @@ pub async fn trend_over_time(warehouse: &Warehouse, input: TrendInput) -> ToolRe
         }
     }
     points.truncate(MAX_POINTS);
+    // a "trend" with 2-3 periods reads better as grouped bars than as a line
+    if points.len() <= 3 && matches!(variant, "line" | "area") {
+        variant = "bar";
+    }
 
     let ui = json!({
         "title": input.title, "variant": variant, "grain": grain_key,

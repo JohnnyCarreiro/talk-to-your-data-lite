@@ -7,6 +7,13 @@ export function formatValue(value: unknown, format: Format | undefined, locale: 
     if (value === null || value === undefined || Number.isNaN(n)) return '—';
     switch (format) {
         case 'currency':
+            if (!full && Math.abs(n) < 10_000) {
+                return new Intl.NumberFormat(locale, {
+                    style: 'currency',
+                    currency: 'USD',
+                    maximumFractionDigits: 0,
+                }).format(n);
+            }
             return full
                 ? new Intl.NumberFormat(locale, {
                       style: 'currency',
@@ -25,6 +32,8 @@ export function formatValue(value: unknown, format: Format | undefined, locale: 
 
 export function formatDelta(delta: number | null | undefined, locale: string): string {
     if (delta === null || delta === undefined || Number.isNaN(delta)) return '';
+    if (Math.abs(delta) < 0.0005)
+        return new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 1 }).format(0);
     const text = new Intl.NumberFormat(locale, {
         style: 'percent',
         maximumFractionDigits: 1,

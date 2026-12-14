@@ -6,6 +6,8 @@
 
 mod prompt;
 
+pub use prompt::system as system_prompt;
+
 use laravel::http::sse::{Event, Sender as EventSender};
 use laravel::prelude::Json;
 use serde::{Deserialize, Serialize};

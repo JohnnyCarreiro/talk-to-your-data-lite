@@ -16,7 +16,7 @@ import { useTalk } from '@/chat/context';
 import { type Format, PALETTE, formatValue } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 
-import { axisProps, gridProps, tooltipProps, truncate } from './charts-common';
+import { axisProps, commonPrefix, gridProps, tooltipProps, truncate } from './charts-common';
 import { Footer, ToolCard } from './tool-card';
 
 export type RankOutput = {
@@ -44,6 +44,11 @@ export function RankChart({ output }: { output: RankOutput }) {
             filters: output.filters,
         });
     const fmt = (v: unknown) => formatValue(v, output.format, locale);
+    const prefix = commonPrefix(
+        rows.filter((r) => r.label !== rows[0]?.label || rows.length < 3).map((r) => String(r.label)),
+    );
+    const short = (v: unknown, max: number) =>
+        truncate(String(v).startsWith(prefix) ? String(v).slice(prefix.length) : v, max);
     const height = output.variant === 'horizontal-bar' ? Math.max(220, rows.length * 30) : 280;
 
     return (
@@ -99,7 +104,7 @@ export function RankChart({ output }: { output: RankOutput }) {
                                 dataKey="label"
                                 width={150}
                                 {...axisProps}
-                                tickFormatter={(v) => truncate(v, 22)}
+                                tickFormatter={(v) => short(v, 22)}
                             />
                             <Tooltip {...tooltipProps(output.format, locale)} />
                             <Bar
@@ -117,7 +122,7 @@ export function RankChart({ output }: { output: RankOutput }) {
                     ) : (
                         <BarChart data={rows} margin={{ top: 8, right: 8 }}>
                             <CartesianGrid {...gridProps} />
-                            <XAxis dataKey="label" {...axisProps} interval={0} tickFormatter={(v) => truncate(v, 12)} />
+                            <XAxis dataKey="label" {...axisProps} interval={0} tickFormatter={(v) => short(v, 12)} />
                             <YAxis {...axisProps} tickFormatter={fmt} width={64} />
                             <Tooltip {...tooltipProps(output.format, locale)} />
                             <Bar

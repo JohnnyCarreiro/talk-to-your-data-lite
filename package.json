@@ -11,7 +11,10 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "eval": "cargo run -q -- eval:tools",
+        "data:setup": "cargo run -q -- data:setup",
+        "qa": "node scripts/qa.mjs"
     },
     "dependencies": {
         "@assistant-ui/react": "^0.15.40",

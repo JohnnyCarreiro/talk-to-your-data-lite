@@ -1,4 +1,4 @@
-import { TrendingDown, TrendingUp } from 'lucide-react';
+import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 
 import { type Format, cn, formatDelta, formatValue } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -29,6 +29,7 @@ export function KpiCards({ output }: { output: KpiOutput }) {
         >
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {output.cards.map((card) => {
+                    const flat = Math.abs(card.delta ?? 0) < 0.0005;
                     const up = (card.delta ?? 0) >= 0;
                     return (
                         <div key={card.metric} className="rounded-lg border border-rule bg-panel/60 p-3">
@@ -48,7 +49,13 @@ export function KpiCards({ output }: { output: KpiOutput }) {
                                         up ? 'text-brand' : 'text-danger',
                                     )}
                                 >
-                                    {up ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
+                                    {flat ? (
+                                        <Minus className="size-3" />
+                                    ) : up ? (
+                                        <TrendingUp className="size-3" />
+                                    ) : (
+                                        <TrendingDown className="size-3" />
+                                    )}
                                     {formatDelta(card.delta, locale)}
                                     <span className="text-muted">{t.previous}</span>
                                 </div>

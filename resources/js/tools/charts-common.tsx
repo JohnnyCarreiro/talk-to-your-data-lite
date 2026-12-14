@@ -23,3 +23,15 @@ export const truncate = (text: unknown, max = 18) => {
     const s = asText(text);
     return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 };
+
+/** Word prefix shared by every label ("Contoso Store "), hidden on axes to save space. */
+export function commonPrefix(labels: string[]): string {
+    if (labels.length < 3) return '';
+    let prefix = labels[0];
+    for (const label of labels) {
+        while (prefix && !label.startsWith(prefix)) prefix = prefix.slice(0, -1);
+    }
+    const cut = prefix.lastIndexOf(' ');
+    prefix = cut > 0 ? prefix.slice(0, cut + 1) : '';
+    return prefix.length >= 4 ? prefix : '';
+}
