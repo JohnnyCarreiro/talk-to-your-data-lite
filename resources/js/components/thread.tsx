@@ -101,7 +101,10 @@ function UserMessage() {
 
 function Markdown() {
     return (
-        <MarkdownTextPrimitive remarkPlugins={[[remarkGfm, { singleTilde: false }]]} className="prose-chat text-sm leading-relaxed text-fg/90" />
+        <MarkdownTextPrimitive
+            remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
+            className="prose-chat text-sm leading-relaxed text-fg/90"
+        />
     );
 }
 
