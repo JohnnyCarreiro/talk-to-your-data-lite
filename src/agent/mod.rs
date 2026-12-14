@@ -1,0 +1,194 @@
+//! The agent loop: LLM call → tool calls → results back to the model → repeat.
+//!
+//! Each step streams events to the browser (`text-delta`, `tool-call`, `tool-result`,
+//! `error`, `finish`). The UI receives the full tool output (every row); the model only
+//! receives a short summary (`model_output`) — fewer tokens and fewer invented numbers.
+
+mod prompt;
+
+use laravel::http::sse::{Event, Sender as EventSender};
+use laravel::prelude::Json;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::llm::{self, LlmConfig, Message, ToolCall};
+use crate::tools::{self, ToolState};
+
+/// One chat turn sent by the browser.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatRequest {
+    pub messages: Vec<UiMessage>,
+    #[serde(default)]
+    pub locale: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    /// Drill-downs the user opened by clicking charts since the last message.
+    #[serde(default)]
+    pub ui_context: Vec<prompt::UiClick>,
+}
+
+/// A message as the browser keeps it: text plus the tool calls it rendered.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiMessage {
+    pub role: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub tool_calls: Vec<UiToolCall>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiToolCall {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub args: Value,
+    /// What the model saw for this call last time (the summary, not the rows).
+    #[serde(default)]
+    pub model_output: Option<String>,
+}
+
+const MAX_HISTORY: usize = 20;
+const MAX_TEXT: usize = 4000;
+
+/// Rebuilds the model conversation from the browser's history.
+fn to_llm_messages(request: &ChatRequest) -> Vec<Message> {
+    let locale = request.locale.as_deref().unwrap_or("en");
+    let mut messages = vec![Message::system(prompt::system(locale, &request.ui_context))];
+    let start = request.messages.len().saturating_sub(MAX_HISTORY);
+
+    for message in &request.messages[start..] {
+        let text: String = message.text.chars().take(MAX_TEXT).collect();
+        match message.role.as_str() {
+            "user" => messages.push(Message::user(text)),
+            "assistant" => {
+                let calls: Vec<ToolCall> = message
+                    .tool_calls
+                    .iter()
+                    .map(|c| ToolCall {
+                        id: c.id.clone(),
+                        kind: "function".into(),
+                        function: llm::FunctionCall {
+                            name: c.name.clone(),
+                            arguments: c.args.to_string(),
+                        },
+                    })
+                    .collect();
+                let text = (!text.is_empty()).then_some(text);
+                if text.is_none() && calls.is_empty() {
+                    continue;
+                }
+                messages.push(Message::assistant(text, calls));
+                for call in &message.tool_calls {
+                    let output = call
+                        .model_output
+                        .clone()
+                        .unwrap_or_else(|| "{\"note\":\"shown to the user\"}".into());
+                    messages.push(Message::tool(call.id.clone(), output));
+                }
+            }
+            _ => {}
+        }
+    }
+    messages
+}
+
+async fn emit(sender: &EventSender, name: &str, data: Value) -> laravel::Result<()> {
+    sender.send(Event::new(name.to_owned(), Json(data))).await
+}
+
+/// Runs the agent for one user message, streaming events to `sender`.
+pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -> laravel::Result<()> {
+    let mut messages = to_llm_messages(&request);
+    let specs = tools::specs();
+    let mut state = ToolState::default();
+    let mut commented = false;
+
+    for step in 0..config.max_steps {
+        let outcome = llm::complete(&config, request.model.as_deref(), &messages, &specs, |delta: String| {
+            let sender = sender.clone();
+            async move { emit(&sender, "text-delta", json!({ "delta": delta })).await }
+        })
+        .await;
+
+        let (step_text, calls, model) = match outcome {
+            Ok(done) => (done.text, done.tool_calls, done.model),
+            Err(error) => {
+                emit(&sender, "error", json!({ "message": error.to_string() })).await?;
+                break;
+            }
+        };
+        if step == 0 {
+            emit(&sender, "model", json!({ "model": model })).await?;
+        }
+        commented |= !step_text.trim().is_empty();
+
+        let text = (!step_text.is_empty()).then_some(step_text);
+        messages.push(Message::assistant(text, calls.clone()));
+        if calls.is_empty() {
+            break;
+        }
+
+        let mut suggested = false;
+        for call in &calls {
+            let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or(json!({}));
+            emit(
+                &sender,
+                "tool-call",
+                json!({ "id": call.id, "name": call.function.name, "args": args }),
+            )
+            .await?;
+
+            let result = tools::execute(&call.function.name, args, &mut state).await;
+            suggested |= call.function.name == "suggest_next_steps";
+
+            emit(
+                &sender,
+                "tool-result",
+                json!({
+                    "id": call.id,
+                    "name": call.function.name,
+                    "result": result.ui,
+                    "isError": result.is_error,
+                    "modelOutput": result.model,
+                }),
+            )
+            .await?;
+            messages.push(Message::tool(call.id.clone(), result.model));
+        }
+
+        // stop once the answer has a comment and next steps; otherwise one more call
+        // would be spent just to finish
+        if suggested && commented {
+            break;
+        }
+    }
+
+    emit(&sender, "finish", json!({})).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_keeps_tool_summaries_not_rows() {
+        let request: ChatRequest = serde_json::from_value(json!({
+            "messages": [
+                { "role": "user", "text": "top stores" },
+                { "role": "assistant", "text": "Here they are", "toolCalls": [
+                    { "id": "c1", "name": "rank_by", "args": { "metric": "revenue" }, "modelOutput": "{\"totalRows\":10}" }
+                ]},
+                { "role": "user", "text": "and by margin?" }
+            ]
+        }))
+        .unwrap();
+        let messages = to_llm_messages(&request);
+        assert_eq!(messages.len(), 5); // system, user, assistant, tool, user
+        assert_eq!(messages[3].content.as_deref(), Some("{\"totalRows\":10}"));
+        assert_eq!(messages[2].tool_calls[0].function.name, "rank_by");
+    }
+}

@@ -1,0 +1,307 @@
+//! Closed vocabulary of the catalog tools: the model picks enum keys, the SQL
+//! fragments are fixed here. No model-written SQL reaches these queries.
+
+use serde::{Deserialize, Serialize};
+
+/// How a metric's value should be displayed.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    Currency,
+    Number,
+    Percent,
+    Days,
+}
+
+pub struct Metric {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub sql: &'static str,
+    pub format: Format,
+}
+
+pub const METRICS: &[Metric] = &[
+    Metric {
+        key: "revenue",
+        label: "Revenue",
+        sql: "SUM(s.Quantity * s.NetPrice)",
+        format: Format::Currency,
+    },
+    Metric {
+        key: "cost",
+        label: "Cost",
+        sql: "SUM(s.Quantity * s.UnitCost)",
+        format: Format::Currency,
+    },
+    Metric {
+        key: "margin",
+        label: "Gross margin",
+        sql: "SUM(s.Quantity * (s.NetPrice - s.UnitCost))",
+        format: Format::Currency,
+    },
+    Metric {
+        key: "margin_pct",
+        label: "Margin %",
+        sql: "SUM(s.Quantity * (s.NetPrice - s.UnitCost)) / NULLIF(SUM(s.Quantity * s.NetPrice), 0)",
+        format: Format::Percent,
+    },
+    Metric {
+        key: "units",
+        label: "Units sold",
+        sql: "SUM(s.Quantity)",
+        format: Format::Number,
+    },
+    Metric {
+        key: "orders",
+        label: "Orders",
+        sql: "COUNT(DISTINCT s.OrderKey)",
+        format: Format::Number,
+    },
+    Metric {
+        key: "customers",
+        label: "Customers",
+        sql: "COUNT(DISTINCT s.CustomerKey)",
+        format: Format::Number,
+    },
+    Metric {
+        key: "avg_order_value",
+        label: "Average order value",
+        sql: "SUM(s.Quantity * s.NetPrice) / NULLIF(COUNT(DISTINCT s.OrderKey), 0)",
+        format: Format::Currency,
+    },
+    Metric {
+        key: "discount_pct",
+        label: "Average discount",
+        sql: "1 - SUM(s.Quantity * s.NetPrice) / NULLIF(SUM(s.Quantity * s.UnitPrice), 0)",
+        format: Format::Percent,
+    },
+    Metric {
+        key: "delivery_days",
+        label: "Average delivery time",
+        sql: "AVG(date_diff('day', s.OrderDate, s.DeliveryDate))",
+        format: Format::Days,
+    },
+];
+
+pub struct Dimension {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub sql: &'static str,
+}
+
+pub const DIMENSIONS: &[Dimension] = &[
+    Dimension {
+        key: "country",
+        label: "Store country",
+        sql: "st.CountryName",
+    },
+    Dimension {
+        key: "state",
+        label: "Store state",
+        sql: "st.State",
+    },
+    Dimension {
+        key: "store",
+        label: "Store",
+        sql: "st.Description",
+    },
+    Dimension {
+        key: "category",
+        label: "Category",
+        sql: "p.CategoryName",
+    },
+    Dimension {
+        key: "subcategory",
+        label: "Subcategory",
+        sql: "p.SubCategoryName",
+    },
+    Dimension {
+        key: "brand",
+        label: "Brand",
+        sql: "p.Brand",
+    },
+    Dimension {
+        key: "manufacturer",
+        label: "Manufacturer",
+        sql: "p.Manufacturer",
+    },
+    Dimension {
+        key: "product",
+        label: "Product",
+        sql: "p.ProductName",
+    },
+    Dimension {
+        key: "customer_continent",
+        label: "Customer continent",
+        sql: "c.Continent",
+    },
+    Dimension {
+        key: "customer_country",
+        label: "Customer country",
+        sql: "c.CountryFull",
+    },
+    Dimension {
+        key: "customer_gender",
+        label: "Customer gender",
+        sql: "c.Gender",
+    },
+    Dimension {
+        key: "customer_age_band",
+        label: "Customer age band",
+        sql: "CASE WHEN c.Age < 25 THEN '18-24' WHEN c.Age < 35 THEN '25-34' WHEN c.Age < 45 THEN '35-44' \
+              WHEN c.Age < 55 THEN '45-54' WHEN c.Age < 65 THEN '55-64' ELSE '65+' END",
+    },
+    Dimension {
+        key: "currency",
+        label: "Currency",
+        sql: "s.CurrencyCode",
+    },
+    Dimension {
+        key: "year",
+        label: "Year",
+        sql: "CAST(year(s.OrderDate) AS VARCHAR)",
+    },
+    Dimension {
+        key: "weekday",
+        label: "Day of week",
+        sql: "dayname(s.OrderDate)",
+    },
+];
+
+/// Time grains for trends.
+pub const GRAINS: &[(&str, &str)] = &[
+    ("year", "strftime(s.OrderDate, '%Y')"),
+    ("quarter", "strftime(s.OrderDate, '%Y') || '-Q' || quarter(s.OrderDate)"),
+    ("month", "strftime(s.OrderDate, '%Y-%m')"),
+];
+
+pub const FROM: &str = "FROM sales s \
+    JOIN store st ON st.StoreKey = s.StoreKey \
+    JOIN product p ON p.ProductKey = s.ProductKey \
+    JOIN customer c ON c.CustomerKey = s.CustomerKey";
+
+pub fn metric(key: &str) -> Option<&'static Metric> {
+    METRICS.iter().find(|m| m.key == key)
+}
+
+pub fn dimension(key: &str) -> Option<&'static Dimension> {
+    DIMENSIONS.iter().find(|d| d.key == key)
+}
+
+pub fn grain(key: &str) -> Option<&'static str> {
+    GRAINS.iter().find(|(k, _)| *k == key).map(|(_, sql)| *sql)
+}
+
+pub fn metric_keys() -> Vec<&'static str> {
+    METRICS.iter().map(|m| m.key).collect()
+}
+
+pub fn dimension_keys() -> Vec<&'static str> {
+    DIMENSIONS.iter().map(|d| d.key).collect()
+}
+
+/// Optional filters shared by every catalog tool. Values become escaped SQL literals.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Filters {
+    pub year_from: Option<i32>,
+    pub year_to: Option<i32>,
+    pub countries: Vec<String>,
+    pub stores: Vec<String>,
+    pub categories: Vec<String>,
+    pub subcategories: Vec<String>,
+    pub brands: Vec<String>,
+    pub customer_continents: Vec<String>,
+}
+
+const MAX_VALUES: usize = 20;
+
+fn literal(value: &str) -> String {
+    let clean: String = value.chars().filter(|c| !c.is_control()).take(120).collect();
+    format!("'{}'", clean.replace('\'', "''"))
+}
+
+fn in_list(column: &str, values: &[String]) -> Option<String> {
+    let values: Vec<String> = values
+        .iter()
+        .filter(|v| !v.trim().is_empty())
+        .take(MAX_VALUES)
+        .map(|v| literal(v.trim()))
+        .collect();
+    (!values.is_empty()).then(|| format!("{column} IN ({})", values.join(", ")))
+}
+
+impl Filters {
+    /// `WHERE ...` (or an empty string) for the catalog's `FROM`.
+    pub fn where_sql(&self) -> String {
+        let mut clauses: Vec<String> = Vec::new();
+        if let Some(from) = self.year_from {
+            clauses.push(format!("year(s.OrderDate) >= {from}"));
+        }
+        if let Some(to) = self.year_to {
+            clauses.push(format!("year(s.OrderDate) <= {to}"));
+        }
+        clauses.extend(in_list("st.CountryName", &self.countries));
+        clauses.extend(in_list("st.Description", &self.stores));
+        clauses.extend(in_list("p.CategoryName", &self.categories));
+        clauses.extend(in_list("p.SubCategoryName", &self.subcategories));
+        clauses.extend(in_list("p.Brand", &self.brands));
+        clauses.extend(in_list("c.Continent", &self.customer_continents));
+        if clauses.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", clauses.join(" AND "))
+        }
+    }
+
+    /// JSON Schema of the filters, shared by the tools' input schemas.
+    pub fn schema() -> serde_json::Value {
+        let list =
+            |what: &str| serde_json::json!({ "type": "array", "items": { "type": "string" }, "description": what });
+        serde_json::json!({
+            "type": "object",
+            "description": "Optional filters. Use exact names as they appear in the data.",
+            "properties": {
+                "yearFrom": { "type": "integer", "description": "First order year (inclusive)" },
+                "yearTo": { "type": "integer", "description": "Last order year (inclusive)" },
+                "countries": list("Store countries, e.g. [\"Germany\", \"United States\"]"),
+                "stores": list("Store names"),
+                "categories": list("Product categories, e.g. [\"Computers\"]"),
+                "subcategories": list("Product subcategories"),
+                "brands": list("Product brands"),
+                "customerContinents": list("Customer continents: Europe, North America, Australia")
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filters_escape_quotes_and_drop_blanks() {
+        let filters = Filters {
+            countries: vec!["O'Brien land".into(), " ".into()],
+            year_from: Some(2020),
+            ..Default::default()
+        };
+        assert_eq!(
+            filters.where_sql(),
+            "WHERE year(s.OrderDate) >= 2020 AND st.CountryName IN ('O''Brien land')"
+        );
+    }
+
+    #[test]
+    fn empty_filters_have_no_where() {
+        assert_eq!(Filters::default().where_sql(), "");
+    }
+
+    #[test]
+    fn catalog_keys_are_unique() {
+        let mut keys = metric_keys();
+        keys.dedup();
+        assert_eq!(keys.len(), METRICS.len());
+        assert!(dimension("store").is_some() && metric("margin").is_some() && grain("month").is_some());
+    }
+}

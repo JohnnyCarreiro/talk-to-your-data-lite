@@ -10,6 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
+duckdb = { version = "1.20001.0", features = ["bundled", "json"] }
 laravel-rust = { version = "0.3", features = ["database-sqlite"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
