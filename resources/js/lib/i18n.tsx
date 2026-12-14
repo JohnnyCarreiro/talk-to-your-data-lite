@@ -8,13 +8,8 @@ const en = {
     stop: 'Stop',
     newChat: 'New chat',
     model: 'Model',
-    welcome: 'Ask a business question. Answers come back as charts, KPIs and tables you can click.',
-    examples: [
-        'How did we do in 2024 compared with 2023?',
-        'Top 10 stores by revenue',
-        'Monthly revenue trend by category since 2022',
-        'Which brands sell the most units in Europe?',
-    ],
+    welcome:
+        'Ask a business question, or start from a ready-made dashboard. Answers come back as charts, KPIs and tables you can click.',
     loading: 'Running',
     failed: 'This step failed',
     sqlAttempt: 'Attempt',
@@ -41,13 +36,8 @@ const pt: typeof en = {
     stop: 'Parar',
     newChat: 'Nova conversa',
     model: 'Modelo',
-    welcome: 'Faça uma pergunta de negócio. As respostas vêm em gráficos, KPIs e tabelas clicáveis.',
-    examples: [
-        'Como foi 2024 comparado com 2023?',
-        'Top 10 lojas por receita',
-        'Tendência mensal de receita por categoria desde 2022',
-        'Quais marcas vendem mais unidades na Europa?',
-    ],
+    welcome:
+        'Faça uma pergunta de negócio ou comece por um dashboard pronto. As respostas vêm em gráficos, KPIs e tabelas clicáveis.',
     loading: 'Executando',
     failed: 'Esta etapa falhou',
     sqlAttempt: 'Tentativa',

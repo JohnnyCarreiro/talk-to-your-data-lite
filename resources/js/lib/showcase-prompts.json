@@ -1,0 +1,66 @@
+{
+    "en": [
+        {
+            "title": "Executive dashboard",
+            "label": "KPIs + trend + ranking",
+            "prompt": "Build an executive dashboard for 2024: KPI cards for revenue, gross margin, orders and average order value compared with 2023, the monthly revenue trend for 2023 and 2024, and the top 10 stores by revenue in 2024"
+        },
+        {
+            "title": "Category deep dive",
+            "label": "treemap + stacked area + bars",
+            "prompt": "Category deep dive: a treemap of revenue by product category, the quarterly revenue since 2021 as a stacked area of the top 5 categories, and the top 10 subcategories by units sold"
+        },
+        {
+            "title": "Online vs stores",
+            "label": "trend + bubbles",
+            "prompt": "Online vs physical stores: yearly revenue trend for the top 4 store countries as lines, and a bubble chart of every store with revenue on X, orders on Y and average order value as the bubble size"
+        },
+        {
+            "title": "Who buys from us",
+            "label": "customer profile",
+            "prompt": "Who are our customers? Show revenue by customer age band as bars, revenue share by customer gender as a pie, and yearly revenue by customer continent as a stacked area"
+        },
+        {
+            "title": "Delivery performance",
+            "label": "bars + combo chart",
+            "prompt": "Delivery performance: average delivery time by store country as horizontal bars, and a combo chart by year with orders as bars and average delivery days as a line"
+        },
+        {
+            "title": "Growth hunters",
+            "label": "free SQL ranking",
+            "prompt": "Which 10 product subcategories grew the most in revenue from 2023 to 2024? Show the growth percentage as horizontal bars, then the monthly revenue trend of the top 3 since 2023"
+        }
+    ],
+    "pt-BR": [
+        {
+            "title": "Dashboard executivo",
+            "label": "KPIs + tendência + ranking",
+            "prompt": "Monte um dashboard executivo de 2024: cartões de KPI de receita, margem bruta, pedidos e ticket médio comparados com 2023, a tendência mensal de receita de 2023 e 2024, e as 10 lojas com maior receita em 2024"
+        },
+        {
+            "title": "Raio-X das categorias",
+            "label": "treemap + área empilhada + barras",
+            "prompt": "Raio-X das categorias: um treemap da receita por categoria de produto, a receita trimestral desde 2021 em área empilhada das 5 maiores categorias, e as 10 subcategorias com mais unidades vendidas"
+        },
+        {
+            "title": "Online vs lojas",
+            "label": "tendência + bolhas",
+            "prompt": "Online vs lojas físicas: tendência anual de receita dos 4 maiores países em linhas, e um gráfico de bolhas de todas as lojas com receita no eixo X, pedidos no Y e ticket médio como tamanho da bolha"
+        },
+        {
+            "title": "Quem compra de nós",
+            "label": "perfil de clientes",
+            "prompt": "Quem são nossos clientes? Mostre a receita por faixa etária em barras, a participação da receita por gênero em pizza, e a receita anual por continente do cliente em área empilhada"
+        },
+        {
+            "title": "Prazo de entrega",
+            "label": "barras + gráfico combinado",
+            "prompt": "Desempenho de entrega: prazo médio de entrega por país da loja em barras horizontais, e um gráfico combinado por ano com pedidos em barras e prazo médio de entrega em linha"
+        },
+        {
+            "title": "Caçadores de crescimento",
+            "label": "ranking com SQL livre",
+            "prompt": "Quais 10 subcategorias de produto mais cresceram em receita de 2023 para 2024? Mostre o crescimento percentual em barras horizontais e depois a tendência mensal de receita das 3 primeiras desde 2023"
+        }
+    ]
+}

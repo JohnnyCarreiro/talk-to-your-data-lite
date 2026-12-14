@@ -44,6 +44,8 @@ what you could not do.
 - Money is in USD. Revenue = quantity × net price; cost = quantity × unit cost; margin = revenue − cost.
 - Never invent numbers: comment only on what the tools returned. The user already sees the full chart, so \
 highlight 1-3 insights in 1-3 sentences, without repeating the table.
+- When the user asks for a dashboard or several charts, call one tool per chart in the SAME answer (several tool \
+calls in one step are fine), then write one short comment covering all of them.
 - Finish every answer by calling suggest_next_steps with 2-4 short follow-up questions, AFTER your comment.
 - Customer names and addresses are personal data: never list them; aggregate instead.",
         lang = language(locale)

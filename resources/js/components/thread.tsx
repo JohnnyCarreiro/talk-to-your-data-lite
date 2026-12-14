@@ -3,6 +3,7 @@ import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
 import { ArrowDown, ArrowUp, BarChart3, Square } from 'lucide-react';
 import remarkGfm from 'remark-gfm';
 import { asText } from '@/lib/format';
+import showcase from '@/lib/showcase-prompts.json';
 
 import { useTalk } from '@/chat/context';
 import { useI18n } from '@/lib/i18n';
@@ -30,24 +31,27 @@ export function Thread() {
 }
 
 function Welcome() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const { send } = useTalk();
+    const cards = locale.startsWith('pt') ? showcase['pt-BR'] : showcase.en;
     return (
-        <div className="flex flex-col items-center pt-[12vh] text-center">
+        <div className="flex flex-col items-center pt-[8vh] text-center">
             <div className="mb-5 flex size-12 items-center justify-center rounded-2xl border border-brand/40 bg-brand/10">
                 <BarChart3 className="size-6 text-brand" />
             </div>
             <h1 className="text-3xl font-bold tracking-tight">{t.title}</h1>
             <p className="mt-2 max-w-md text-sm text-muted">{t.welcome}</p>
-            <div className="mt-8 grid w-full max-w-2xl gap-2 sm:grid-cols-2">
-                {t.examples.map((q) => (
+            <div className="mt-8 grid w-full max-w-3xl gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {cards.map((card) => (
                     <button
-                        key={q}
+                        key={card.title}
                         type="button"
-                        onClick={() => void send(q)}
-                        className="rounded-xl border border-rule bg-card px-4 py-3 text-left text-sm text-fg transition hover:border-brand/50 hover:bg-panel"
+                        title={card.prompt}
+                        onClick={() => void send(card.prompt)}
+                        className="group rounded-xl border border-rule bg-card px-4 py-3 text-left transition hover:border-brand/50 hover:bg-panel"
                     >
-                        {q}
+                        <div className="text-sm font-semibold text-fg">{card.title}</div>
+                        <div className="mt-0.5 text-xs text-muted group-hover:text-brand">{card.label}</div>
                     </button>
                 ))}
             </div>
@@ -97,7 +101,7 @@ function UserMessage() {
 
 function Markdown() {
     return (
-        <MarkdownTextPrimitive remarkPlugins={[remarkGfm]} className="prose-chat text-sm leading-relaxed text-fg/90" />
+        <MarkdownTextPrimitive remarkPlugins={[[remarkGfm, { singleTilde: false }]]} className="prose-chat text-sm leading-relaxed text-fg/90" />
     );
 }
 

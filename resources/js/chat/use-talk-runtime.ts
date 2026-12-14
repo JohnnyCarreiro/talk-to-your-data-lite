@@ -30,7 +30,14 @@ export const toThreadMessage = (message: ChatMessage): ThreadMessageLike => {
         return { id: message.id, role: 'user', content: [{ type: 'text', text: message.text }] };
     }
     const texts = splitText(message);
-    const content = message.order.map((part) => {
+    // the model sometimes suggests next steps twice in one answer: keep only the last
+    const lastSuggest = message.toolCalls.findLast((c) => c.name === 'suggest_next_steps')?.id;
+    const order = message.order.filter((part) => {
+        if (part.kind !== 'tool') return true;
+        const call = message.toolCalls.find((c) => c.id === part.id);
+        return call?.name !== 'suggest_next_steps' || call.id === lastSuggest;
+    });
+    const content = order.map((part) => {
         if (part.kind === 'text') return { type: 'text' as const, text: texts[part.index] ?? '' };
         const call = message.toolCalls.find((c) => c.id === part.id)!;
         return {

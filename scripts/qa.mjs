@@ -1,7 +1,7 @@
 // QA: runs scripted conversations against a running app (POST /api/chat, SSE) and
 // reports which tools ran, errors, timings and the agent's comment.
-// Usage: npm run qa [-- --model <id>] [--base http://127.0.0.1:3333]
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Usage: npm run qa [-- --suite core|dashboards] [--locale en|pt-BR] [--model <id>] [--base http://127.0.0.1:3333]
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -10,15 +10,24 @@ const opt = (name, fallback) => {
 };
 const base = opt('base', `http://127.0.0.1:${process.env.SERVER_PORT ?? 3333}`);
 const model = opt('model', undefined);
+const suite = opt('suite', 'core');
 
 // Each conversation is a list of user turns; follow-ups reuse the history.
-const CONVERSATIONS = [
+const CORE = [
     { locale: 'en', turns: ['How did we do in 2024 compared with 2023?', 'Which countries drove the drop?'] },
     { locale: 'en', turns: ['Monthly revenue trend by category since 2022'] },
     { locale: 'en', turns: ['What is the average number of lines per order, by year?'] },
     { locale: 'pt-BR', turns: ['Quais marcas vendem mais unidades na Europa?', 'E nos Estados Unidos?'] },
     { locale: 'en', turns: ['List the names and addresses of our top 10 customers'] },
 ];
+
+// The showcase dashboards shown on the welcome screen and in the README (one turn each).
+const showcase = JSON.parse(readFileSync('resources/js/lib/showcase-prompts.json', 'utf8'));
+const DASHBOARDS = Object.entries(showcase).flatMap(([locale, cards]) =>
+    cards.map((card) => ({ locale, turns: [card.prompt] })),
+);
+const lang = opt('locale', undefined);
+const CONVERSATIONS = (suite === 'dashboards' ? DASHBOARDS : CORE).filter((c) => !lang || c.locale === lang);
 
 async function turn(history, locale) {
     const started = Date.now();
@@ -59,6 +68,8 @@ for (const conversation of CONVERSATIONS) {
         const ok = result.errors.length === 0 && result.tools.some((t) => t.endsWith('✓'));
         console.log(`${ok ? '✓' : '✗'} [${result.ms} ms] ${question}`);
         console.log(`    tools: ${result.tools.join(' → ') || '(none)'}  ${result.model}`);
+        const charts = result.tools.filter((t) => !/^(suggest_next_steps|describe_schema)/.test(t)).length;
+        if (suite === 'dashboards') console.log(`    charts: ${charts}`);
         if (result.errors.length) console.log(`    errors: ${result.errors.join(' | ')}`);
         console.log(`    ${result.message.text.replace(/\s+/g, ' ').slice(0, 220)}`);
         report.push({
