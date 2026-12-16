@@ -247,7 +247,7 @@ function SqlChart({
                                     type="category"
                                     dataKey={chart.x}
                                     {...axisProps}
-                                    width={140}
+                                    width={170}
                                     interval={0}
                                     tickFormatter={(v) => truncate(v, 20)}
                                 />
@@ -283,7 +283,7 @@ function SqlChart({
             }
         }
     })();
-    const height = kind === 'horizontal-bar' ? Math.max(240, data.length * 28) : 288;
+    const height = kind === 'horizontal-bar' ? Math.max(240, data.length * 34) : 288;
     return (
         <div style={{ height }}>
             <ResponsiveContainer width="100%" height="100%">
