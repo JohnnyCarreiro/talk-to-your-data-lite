@@ -227,11 +227,23 @@ pub fn display_sql(statements: &[String]) -> String {
         .join(";\n\n")
 }
 
+/// Accepts a year as 2024, 2024.0 or "2024" (models send all three); null or junk is no year.
+pub fn lenient_year<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<i32>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(match value {
+        serde_json::Value::Number(n) => n.as_f64().map(|v| v as i32),
+        serde_json::Value::String(s) => s.trim().parse().ok(),
+        _ => None,
+    })
+}
+
 /// Optional filters shared by every catalog tool. Values become escaped SQL literals.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Filters {
+    #[serde(deserialize_with = "lenient_year")]
     pub year_from: Option<i32>,
+    #[serde(deserialize_with = "lenient_year")]
     pub year_to: Option<i32>,
     pub countries: Vec<String>,
     pub stores: Vec<String>,
@@ -358,6 +370,15 @@ impl Filters {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn years_may_come_as_text() {
+        let filters: Filters =
+            serde_json::from_value(serde_json::json!({ "yearFrom": "2023", "yearTo": 2024.0 })).unwrap();
+        assert_eq!((filters.year_from, filters.year_to), (Some(2023), Some(2024)));
+        let none: Filters = serde_json::from_value(serde_json::json!({ "yearFrom": null })).unwrap();
+        assert_eq!(none.year_from, None);
+    }
 
     #[test]
     fn filters_escape_quotes_and_drop_blanks() {
