@@ -20,6 +20,7 @@ import { axisProps, gridProps, tooltipProps } from './charts-common';
 import { Footer, ToolCard } from './tool-card';
 
 export type TrendOutput = {
+    sql?: string;
     title: string;
     variant: 'line' | 'area' | 'stacked-area' | 'bar';
     grain: string;
@@ -50,6 +51,7 @@ export function TrendChart({ output }: { output: TrendOutput }) {
         <ToolCard
             title={output.title}
             subtitle={[output.metricLabel, output.seriesLabel].filter(Boolean).join(' · ')}
+            sql={output.sql}
             footer={<Footer elapsedMs={output.elapsedMs} />}
         >
             <div className="h-72">

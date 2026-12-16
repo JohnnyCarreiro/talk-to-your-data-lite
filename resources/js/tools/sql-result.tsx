@@ -1,5 +1,3 @@
-import { Code2 } from 'lucide-react';
-import { useState } from 'react';
 import {
     Area,
     AreaChart,
@@ -26,7 +24,7 @@ import { useTalk } from '@/chat/context';
 import { useI18n } from '@/lib/i18n';
 
 import { axisProps, gridProps, truncate } from './charts-common';
-import { Footer, ToolCard, ToolError } from './tool-card';
+import { Footer, SqlBlock, ToolCard, ToolError } from './tool-card';
 
 type Chart = { type: string; x: string; y: string[]; series?: string | null };
 
@@ -71,7 +69,6 @@ function pivot(records: Record<string, unknown>[], chart: Chart) {
 export function SqlResult({ output }: { output: SqlOutput }) {
     const { t, locale } = useI18n();
     const { sqlVisible } = useTalk();
-    const [showSql, setShowSql] = useState(false);
 
     if (!output.ok) {
         return (
@@ -93,17 +90,7 @@ export function SqlResult({ output }: { output: SqlOutput }) {
     return (
         <ToolCard
             title={output.title}
-            subtitle={
-                sqlVisible && (
-                    <button
-                        type="button"
-                        onClick={() => setShowSql((s) => !s)}
-                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-panel"
-                    >
-                        <Code2 className="size-3" /> {t.showSql}
-                    </button>
-                )
-            }
+            sql={output.sql}
             footer={
                 <Footer
                     elapsedMs={output.elapsedMs}
@@ -117,7 +104,6 @@ export function SqlResult({ output }: { output: SqlOutput }) {
                 />
             }
         >
-            {sqlVisible && showSql && <SqlBlock sql={output.sql} />}
             {kind === 'table' ? (
                 <DataTable columns={columns} rows={output.rows ?? []} locale={locale} />
             ) : kind === 'kpi' ? (
@@ -144,6 +130,7 @@ function SqlChart({
     const { data, keys } = pivot(records, chart);
     const tooltip = {
         contentStyle: { background: '#1f2729', border: '1px solid #29292e', borderRadius: 8, fontSize: 12 },
+        cursor: { fill: 'rgba(255,255,255,0.04)', stroke: 'rgba(255,255,255,0.15)' },
         formatter: fmt,
     };
     const base = (
@@ -277,7 +264,16 @@ function SqlChart({
                                 stackId={stacked ? 's' : undefined}
                                 fill={PALETTE[i % PALETTE.length]}
                                 radius={stacked ? 0 : 3}
-                            />
+                            >
+                                {/* one measure with negatives (growth, deltas): red below zero */}
+                                {keys.length === 1 &&
+                                    data.map((row, j) => (
+                                        <Cell
+                                            key={j}
+                                            fill={num((row as Record<string, unknown>)[k]) < 0 ? '#e25b5b' : PALETTE[0]}
+                                        />
+                                    ))}
+                            </Bar>
                         ))}
                     </BarChart>
                 );
@@ -340,13 +336,5 @@ export function DataTable({ columns, rows, locale }: { columns: string[]; rows: 
                 </tbody>
             </table>
         </div>
-    );
-}
-
-function SqlBlock({ sql }: { sql: string }) {
-    return (
-        <pre className="scrollbar-thin mb-3 max-h-48 overflow-auto rounded-lg border border-rule bg-bg p-3 font-mono text-[11px] leading-relaxed text-lilac">
-            {sql}
-        </pre>
     );
 }

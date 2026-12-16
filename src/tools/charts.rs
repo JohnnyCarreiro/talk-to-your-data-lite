@@ -91,7 +91,8 @@ pub async fn kpi_summary(warehouse: &Warehouse, input: KpiInput) -> ToolResult {
         },
         None => input.filters.clone(),
     };
-    let current = match warehouse.query(&select(&current_filters)).await {
+    let mut shown_sql = vec![select(&current_filters)];
+    let current = match warehouse.query(&shown_sql[0]).await {
         Ok(r) => r,
         Err(e) => return ToolResult::error(e.to_string()),
     };
@@ -102,6 +103,7 @@ pub async fn kpi_summary(warehouse: &Warehouse, input: KpiInput) -> ToolResult {
                 year_to: Some(y - 1),
                 ..input.filters.clone()
             };
+            shown_sql.push(select(&filters));
             warehouse.query(&select(&filters)).await.ok()
         }
         None => None,
@@ -121,7 +123,7 @@ pub async fn kpi_summary(warehouse: &Warehouse, input: KpiInput) -> ToolResult {
         })
         .collect();
 
-    let ui = json!({ "title": input.title, "year": input.year, "cards": cards, "filters": input.filters, "elapsedMs": current.elapsed_ms });
+    let ui = json!({ "title": input.title, "year": input.year, "cards": cards, "filters": input.filters, "elapsedMs": current.elapsed_ms, "sql": catalog::display_sql(&shown_sql) });
     let model = json!({ "title": input.title, "year": input.year, "cards": cards, "note": "The user sees the cards. Comment briefly." });
     ToolResult::ok(ui, model)
 }
@@ -204,7 +206,7 @@ pub async fn rank_by(warehouse: &Warehouse, input: RankInput) -> ToolResult {
         "title": input.title, "variant": variant,
         "dimension": dimension.key, "dimensionLabel": dimension.label,
         "metric": metric.key, "metricLabel": metric.label, "format": metric.format,
-        "rows": rows, "filters": input.filters, "elapsedMs": result.elapsed_ms,
+        "rows": rows, "filters": input.filters, "elapsedMs": result.elapsed_ms, "sql": catalog::display_sql(&[sql]),
     });
     ToolResult::ok(ui, summary(&input.title, &result, 5, json!({ "metric": metric.label })))
 }
@@ -333,7 +335,7 @@ pub async fn trend_over_time(warehouse: &Warehouse, input: TrendInput) -> ToolRe
         "title": input.title, "variant": variant, "grain": grain_key,
         "metric": metric.key, "metricLabel": metric.label, "format": metric.format,
         "seriesBy": series_dim.map(|d| d.key), "seriesLabel": series_dim.map(|d| d.label),
-        "series": series, "points": points, "filters": input.filters, "elapsedMs": result.elapsed_ms,
+        "series": series, "points": points, "filters": input.filters, "elapsedMs": result.elapsed_ms, "sql": catalog::display_sql(&[sql]),
     });
     let first = points.first().cloned();
     let last = points.last().cloned();
@@ -418,7 +420,7 @@ pub async fn compare_scatter(warehouse: &Warehouse, input: ScatterInput) -> Tool
         "x": { "key": x.key, "label": x.label, "format": x.format },
         "y": { "key": y.key, "label": y.label, "format": y.format },
         "size": size.map(|s| json!({ "key": s.key, "label": s.label, "format": s.format })),
-        "points": points, "filters": input.filters, "elapsedMs": result.elapsed_ms,
+        "points": points, "filters": input.filters, "elapsedMs": result.elapsed_ms, "sql": catalog::display_sql(&[sql]),
     });
     ToolResult::ok(
         ui,

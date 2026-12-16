@@ -19,6 +19,7 @@ import { Footer, ToolCard } from './tool-card';
 type Axis = { key: string; label: string; format: Format };
 
 export type ScatterOutput = {
+    sql?: string;
     title: string;
     variant: 'scatter' | 'bubble';
     dimension: string;
@@ -40,6 +41,7 @@ export function ScatterChart({ output }: { output: ScatterOutput }) {
         <ToolCard
             title={output.title}
             subtitle={`${output.x.label} × ${output.y.label}`}
+            sql={output.sql}
             footer={<Footer elapsedMs={output.elapsedMs} extra={<span>{t.clickHint}</span>} />}
         >
             <div className="h-80">

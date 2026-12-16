@@ -154,6 +154,17 @@ pub struct Completion {
     pub tool_calls: Vec<ToolCall>,
     pub finish_reason: String,
     pub model: String,
+    /// Token counts reported by the provider (zero when it reports none).
+    pub usage: Usage,
+    /// Time until the first chunk arrived (queue + prompt processing).
+    pub first_chunk_ms: u128,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Usage {
+    pub prompt_tokens: u64,
+    pub completion_tokens: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -193,10 +204,12 @@ where
         let body = json!({
             "model": model,
             "stream": true,
+            "stream_options": { "include_usage": true },
             "temperature": config.temperature,
             "messages": messages,
             "tools": tools_json,
         });
+        let started = std::time::Instant::now();
         let first_chunk = Duration::from_secs(config.first_chunk_secs);
         let idle = Duration::from_secs(config.idle_secs);
         let request = client::post(format!("{}/chat/completions", config.base_url.trim_end_matches('/')))
@@ -225,6 +238,8 @@ where
         let mut calls: BTreeMap<u64, ToolCall> = BTreeMap::new();
         let mut finish_reason = String::from("stop");
         let mut text = String::new();
+        let mut usage = Usage::default();
+        let mut first_chunk_ms = 0u128;
 
         loop {
             let wait = if produced { idle } else { first_chunk };
@@ -254,6 +269,15 @@ where
                 break;
             }
             let Ok(chunk) = event.json::<Value>() else { continue };
+            if first_chunk_ms == 0 {
+                first_chunk_ms = started.elapsed().as_millis();
+            }
+            if let Some(u) = chunk.get("usage").filter(|u| u.is_object()) {
+                usage = Usage {
+                    prompt_tokens: u["prompt_tokens"].as_u64().unwrap_or(usage.prompt_tokens),
+                    completion_tokens: u["completion_tokens"].as_u64().unwrap_or(usage.completion_tokens),
+                };
+            }
             if let Some(message) = chunk["error"]["message"].as_str() {
                 if produced {
                     return Err(LlmError::Stream(message.to_owned()));
@@ -284,6 +308,8 @@ where
                 tool_calls: calls.into_values().collect(),
                 finish_reason,
                 model,
+                usage,
+                first_chunk_ms,
             });
         }
     }

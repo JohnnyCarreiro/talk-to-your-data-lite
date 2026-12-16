@@ -20,6 +20,7 @@ import { axisProps, commonPrefix, gridProps, tooltipProps, truncate } from './ch
 import { Footer, ToolCard } from './tool-card';
 
 export type RankOutput = {
+    sql?: string;
     title: string;
     variant: 'bar' | 'horizontal-bar' | 'pie' | 'treemap';
     dimension: string;
@@ -55,6 +56,7 @@ export function RankChart({ output }: { output: RankOutput }) {
         <ToolCard
             title={output.title}
             subtitle={`${output.metricLabel} · ${output.dimensionLabel}`}
+            sql={output.sql}
             footer={<Footer elapsedMs={output.elapsedMs} extra={<span>{t.clickHint}</span>} />}
         >
             <div style={{ height }}>

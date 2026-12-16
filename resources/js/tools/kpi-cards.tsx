@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import { Footer, ToolCard } from './tool-card';
 
 export type KpiOutput = {
+    sql?: string;
     title: string;
     year?: number | null;
     cards: {
@@ -25,6 +26,7 @@ export function KpiCards({ output }: { output: KpiOutput }) {
         <ToolCard
             title={output.title}
             subtitle={output.year ?? undefined}
+            sql={output.sql}
             footer={<Footer elapsedMs={output.elapsedMs} />}
         >
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

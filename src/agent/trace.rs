@@ -95,9 +95,19 @@ impl Trace {
     }
 
     /// Prints the summary line and writes the full record; failures to write are logged, not fatal.
-    pub fn finish(mut self) {
+    pub fn finish(mut self, stats: &Value) {
         let ms = self.started.elapsed().as_millis();
         self.record["totalMs"] = json!(ms);
+        self.record["stats"] = stats.clone();
+        println!(
+            "[agent] stats llm={}ms (first chunk {}ms) tokens={}→{} tools={}ms duckdb={}ms",
+            stats["llmMs"],
+            stats["llmFirstChunkMs"],
+            stats["promptTokens"],
+            stats["completionTokens"],
+            stats["toolMs"],
+            stats["queryMs"]
+        );
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis())

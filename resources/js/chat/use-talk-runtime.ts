@@ -57,7 +57,13 @@ export const toThreadMessage = (message: ChatMessage): ThreadMessageLike => {
               : message.status === 'cancelled'
                 ? ({ type: 'incomplete', reason: 'cancelled' } as const)
                 : ({ type: 'complete', reason: 'stop' } as const);
-    return { id: message.id, role: 'assistant', content, status, metadata: { custom: { model: message.model } } };
+    return {
+        id: message.id,
+        role: 'assistant',
+        content,
+        status,
+        metadata: { custom: { model: message.model, stats: message.stats } },
+    };
 };
 
 export function useTalkRuntime({ models }: { models: string[] }) {
@@ -74,6 +80,13 @@ export function useTalkRuntime({ models }: { models: string[] }) {
     const setSqlVisible = useCallback((on: boolean) => {
         setSqlVisibleState(on);
         localStorage.setItem('talk:show-sql', on ? '1' : '0');
+    }, []);
+    const [statsVisible, setStatsVisibleState] = useState<boolean>(
+        () => typeof localStorage !== 'undefined' && localStorage.getItem('talk:show-stats') === '1',
+    );
+    const setStatsVisible = useCallback((on: boolean) => {
+        setStatsVisibleState(on);
+        localStorage.setItem('talk:show-stats', on ? '1' : '0');
     }, []);
     const clicks = useRef<UiClick[]>([]);
     const abort = useRef<AbortController | null>(null);
@@ -175,12 +188,14 @@ export function useTalkRuntime({ models }: { models: string[] }) {
             isRunning,
             sqlVisible,
             setSqlVisible,
+            statsVisible,
+            setStatsVisible,
             reset: () => setMessages([]),
             remember: (click: UiClick) => {
                 clicks.current = [...clicks.current, click].slice(-5);
             },
         }),
-        [send, model, models, locale, isRunning, sqlVisible, setSqlVisible],
+        [send, model, models, locale, isRunning, sqlVisible, setSqlVisible, statsVisible, setStatsVisible],
     );
 
     return { runtime, controls };
@@ -228,6 +243,9 @@ export function applyEvent(
             break;
         case 'model':
             update(id, (m) => ({ ...m, model: event.data.model }));
+            break;
+        case 'stats':
+            update(id, (m) => ({ ...m, stats: event.data }));
             break;
         case 'error':
             update(id, (m) => ({ ...m, status: 'error', error: event.data.message }));

@@ -144,7 +144,7 @@ pub fn run_query_spec() -> ToolSpec {
                     "properties": {
                         "type": { "type": "string", "enum": CHART_TYPES,
                                   "description": "bar/horizontal-bar: ranking; stacked-bar: parts per category (needs series); line/area: over time; stacked-area: composition over time (needs series); combo: first y = bars, others = lines on a right axis; pie: up to 6 slices; treemap: many items; scatter: x and y[0] numeric; kpi: one row of headline numbers; table: everything else" },
-                        "x": { "type": "string", "description": "Category / time column" },
+                        "x": { "type": "string", "description": "The LABEL column (text category or time period), for EVERY type including horizontal-bar; for scatter, the numeric x" },
                         "y": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Numeric column(s)" },
                         "series": { "type": "string", "description": "Optional column that splits series in long-format results" }
                     }
@@ -166,6 +166,125 @@ fn normalize_chart(chart: &Value) -> Value {
         _ => vec![],
     };
     json!({ "type": kind, "x": chart["x"].as_str().unwrap_or(""), "y": y, "series": chart["series"].as_str() })
+}
+
+/// Types whose `x` is a label (category or period) and `y` numbers.
+const LABEL_X: &[&str] = &[
+    "bar",
+    "horizontal-bar",
+    "stacked-bar",
+    "line",
+    "area",
+    "stacked-area",
+    "combo",
+    "pie",
+    "treemap",
+];
+
+/// Fits the model's chart hint to the real result: swaps axes given the wrong way round
+/// (a common slip with horizontal bars), drops unknown or non-numeric `y`, picks a label
+/// column when `x` is missing, and falls back to a table when nothing can be plotted.
+/// Returns the chart and, when something changed, a note for the model.
+fn fit_chart(chart: &Value, columns: &[String], rows: &[Vec<Value>]) -> (Value, Option<String>) {
+    let numeric = |c: &str| -> bool {
+        let Some(i) = columns.iter().position(|x| x == c) else {
+            return false;
+        };
+        let mut seen = false;
+        for row in rows {
+            match row.get(i) {
+                Some(Value::Number(_)) => seen = true,
+                Some(Value::Null) | None => {}
+                Some(_) => return false,
+            }
+        }
+        seen
+    };
+    let exists = |c: &str| columns.iter().any(|x| x == c);
+    let text_cols: Vec<&String> = columns.iter().filter(|c| !numeric(c)).collect();
+    let num_cols: Vec<&String> = columns.iter().filter(|c| numeric(c)).collect();
+
+    let mut kind = chart["type"].as_str().unwrap_or("table").to_owned();
+    let mut x = chart["x"].as_str().unwrap_or("").to_owned();
+    let mut y: Vec<String> = chart["y"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default();
+    let mut series = chart["series"].as_str().map(str::to_owned);
+    let original = (kind.clone(), x.clone(), y.clone(), series.clone());
+
+    if LABEL_X.contains(&kind.as_str()) {
+        if !exists(&x) || numeric(&x) {
+            // the label went to y: swap
+            if let Some(pos) = y.iter().position(|c| exists(c) && !numeric(c)) {
+                let label = y.remove(pos);
+                if exists(&x) {
+                    y.insert(0, std::mem::take(&mut x));
+                }
+                x = label;
+            } else if let Some(label) = text_cols.iter().find(|c| Some(c.as_str()) != series.as_deref()) {
+                if exists(&x) && numeric(&x) && !y.contains(&x) {
+                    y.insert(0, x.clone());
+                }
+                x = (*label).clone();
+            }
+        }
+        y.retain(|c| c != &x && numeric(c));
+        if y.is_empty() {
+            y = num_cols.iter().take(3).map(|c| (*c).clone()).collect();
+        }
+        if series.as_deref().is_some_and(|s| s == x || !exists(s) || numeric(s)) {
+            series = None;
+        }
+        if series.is_some() {
+            y.truncate(1);
+        }
+        if series.is_none() {
+            kind = match kind.as_str() {
+                "stacked-bar" => "bar".into(),
+                "stacked-area" => "area".into(),
+                k => k.into(),
+            };
+        }
+        if !exists(&x) || numeric(&x) || y.is_empty() {
+            kind = "table".into();
+        }
+    } else if kind == "scatter" {
+        y.retain(|c| numeric(c));
+        if !numeric(&x) || y.is_empty() {
+            match num_cols.as_slice() {
+                [a, b, ..] => {
+                    x = (*a).clone();
+                    y = vec![(*b).clone()];
+                }
+                _ => kind = "table".into(),
+            }
+        }
+    } else if kind == "kpi" {
+        y.retain(|c| numeric(c));
+        if y.is_empty() {
+            y = num_cols.iter().take(4).map(|c| (*c).clone()).collect();
+        }
+        if y.is_empty() {
+            kind = "table".into();
+        }
+    }
+
+    let fitted = json!({ "type": kind, "x": x, "y": y, "series": series });
+    let changed = (kind, x, y, series) != original;
+    let note = changed.then(|| {
+        format!(
+            "Chart hint adjusted to the result columns: type={}, x={}, y={}{}",
+            fitted["type"].as_str().unwrap_or(""),
+            fitted["x"].as_str().unwrap_or(""),
+            fitted["y"],
+            fitted["series"]
+                .as_str()
+                .map(|s| format!(", series={s}"))
+                .unwrap_or_default()
+        )
+    });
+    (fitted, note)
 }
 
 fn clean_error(message: &str) -> String {
@@ -220,11 +339,13 @@ pub async fn run_query(warehouse: &Warehouse, input: RunQueryInput, state: &mut 
 
     match warehouse.query(&input.query).await {
         Ok(result) => {
+            let (chart, adjusted) = fit_chart(&chart, &result.columns, &result.rows);
             let ui = merge(
                 &common,
-                json!({ "ok": true, "columns": result.columns, "rows": result.rows, "truncated": result.truncated, "elapsedMs": result.elapsed_ms }),
+                json!({ "ok": true, "chart": chart, "columns": result.columns, "rows": result.rows, "truncated": result.truncated, "elapsedMs": result.elapsed_ms }),
             );
             let model = json!({
+                "chartAdjusted": adjusted,
                 "columns": result.columns,
                 "totalRows": result.rows.len(),
                 "sample": result.rows.iter().take(20).collect::<Vec<_>>(),
@@ -289,6 +410,40 @@ fn merge(base: &Value, extra: Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn cols(names: &[&str]) -> Vec<String> {
+        names.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn swapped_horizontal_bar_axes_are_fixed() {
+        let columns = cols(&["subcategory", "revenue_2023", "growth_pct"]);
+        let rows = vec![
+            vec![json!("Fans"), json!(10.5), json!(6.2)],
+            vec![json!("Lamps"), json!(3), json!(-8.8)],
+        ];
+        let hint = json!({ "type": "horizontal-bar", "x": "growth_pct", "y": "subcategory" });
+        let (chart, note) = fit_chart(&normalize_chart(&hint), &columns, &rows);
+        assert_eq!(chart["x"], "subcategory");
+        assert_eq!(chart["y"], json!(["growth_pct"]));
+        assert_eq!(chart["type"], "horizontal-bar");
+        assert!(note.is_some());
+    }
+
+    #[test]
+    fn good_hints_are_kept_and_unplottable_become_tables() {
+        let columns = cols(&["country", "revenue"]);
+        let rows = vec![vec![json!("Italy"), json!(1.0)]];
+        let hint = normalize_chart(&json!({ "type": "bar", "x": "country", "y": ["revenue"] }));
+        let (chart, note) = fit_chart(&hint, &columns, &rows);
+        assert_eq!(chart, hint);
+        assert!(note.is_none());
+
+        let columns = cols(&["a", "b"]);
+        let rows = vec![vec![json!("x"), json!("y")]];
+        let (chart, _) = fit_chart(&hint, &columns, &rows);
+        assert_eq!(chart["type"], "table");
+    }
 
     #[test]
     fn invalid_chart_hints_fall_back_to_table() {

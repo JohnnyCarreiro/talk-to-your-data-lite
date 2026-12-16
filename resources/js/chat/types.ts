@@ -20,6 +20,21 @@ export type ChatMessage = {
     status: 'running' | 'done' | 'error' | 'cancelled';
     error?: string;
     model?: string;
+    stats?: TurnStats;
+};
+
+/** Numbers about one answer (src/agent/mod.rs TurnStats). */
+export type TurnStats = {
+    totalMs: number;
+    steps: number;
+    llmMs: number;
+    llmFirstChunkMs: number;
+    promptTokens: number;
+    completionTokens: number;
+    toolCalls: number;
+    toolMs: number;
+    queryMs: number;
+    models: string[];
 };
 
 export type UiClick = { label: string; detail?: string };
@@ -32,5 +47,6 @@ export type ServerEvent =
           data: { id: string; name: string; result: unknown; isError: boolean; modelOutput: string };
       }
     | { event: 'model'; data: { model: string } }
+    | { event: 'stats'; data: TurnStats }
     | { event: 'error'; data: { message: string } }
     | { event: 'finish'; data: Record<string, never> };

@@ -6,6 +6,7 @@ import { asText } from '@/lib/format';
 import showcase from '@/lib/showcase-prompts.json';
 
 import { useTalk } from '@/chat/context';
+import type { TurnStats } from '@/chat/types';
 import { useI18n } from '@/lib/i18n';
 import { ToolRenderer } from '@/tools/toolkit';
 
@@ -110,6 +111,8 @@ function Markdown() {
 
 function AssistantMessage() {
     const model = useAuiState((s) => (s.message.metadata?.custom as { model?: string } | undefined)?.model);
+    const stats = useAuiState((s) => (s.message.metadata?.custom as { stats?: TurnStats } | undefined)?.stats);
+    const { statsVisible } = useTalk();
     return (
         <MessagePrimitive.Root className="my-4">
             <MessagePrimitive.Parts components={{ Text: Markdown, tools: { Override: ToolRenderer } }} />
@@ -119,7 +122,40 @@ function AssistantMessage() {
                 </div>
             </MessagePrimitive.Error>
             {model && <div className="mt-1 font-mono text-[10px] text-muted/70">{model}</div>}
+            {statsVisible && stats && <StatsLine stats={stats} />}
         </MessagePrimitive.Root>
+    );
+}
+
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+
+/** Where the answer's time went: LLM (with first-chunk wait), tools, DuckDB, tokens. */
+function StatsLine({ stats }: { stats: TurnStats }) {
+    const { t, locale } = useI18n();
+    const n = (v: number) => new Intl.NumberFormat(locale).format(v);
+    const items: [string, string][] = [
+        [t.statsTotal, secs(stats.totalMs)],
+        [
+            t.statsLlm,
+            `${secs(stats.llmMs)} · ${stats.steps} ${t.statsSteps} · ${t.statsFirstChunk} ${secs(stats.llmFirstChunkMs)}`,
+        ],
+        [
+            t.statsTokens,
+            stats.promptTokens + stats.completionTokens > 0
+                ? `${n(stats.promptTokens)} in · ${n(stats.completionTokens)} out`
+                : '—',
+        ],
+        [t.statsTools, `${secs(stats.toolMs)} · ${stats.toolCalls} ${t.statsCalls}`],
+        ['DuckDB', `${n(stats.queryMs)} ms`],
+    ];
+    return (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-rule bg-panel/40 px-3 py-2 font-mono text-[10.5px] text-muted">
+            {items.map(([label, value]) => (
+                <span key={label}>
+                    <span className="text-muted/60">{label}</span> <span className="text-fg/80">{value}</span>
+                </span>
+            ))}
+        </div>
     );
 }
 

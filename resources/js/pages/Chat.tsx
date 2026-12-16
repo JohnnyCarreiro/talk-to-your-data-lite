@@ -90,6 +90,18 @@ function TopBar() {
                                 />
                                 {t.sqlToggle}
                             </label>
+                            <label
+                                title={t.statsToggleHint}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rule px-2 py-1.5 text-muted select-none hover:text-fg"
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={talk.statsVisible}
+                                    onChange={(e) => talk.setStatsVisible(e.target.checked)}
+                                    className="accent-brand"
+                                />
+                                {t.statsToggle}
+                            </label>
                             <button
                                 type="button"
                                 onClick={talk.reset}

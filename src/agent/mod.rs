@@ -55,6 +55,27 @@ pub struct UiToolCall {
     pub model_output: Option<String>,
 }
 
+/// Numbers about one answer, sent to the UI (the "Show stats" line) and kept in the trace.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnStats {
+    pub total_ms: u128,
+    /// LLM calls (agent steps).
+    pub steps: usize,
+    /// Time spent waiting on the LLM, all steps.
+    pub llm_ms: u128,
+    /// Wait for the first chunk of each step, summed (provider queue + prompt processing).
+    pub llm_first_chunk_ms: u128,
+    pub prompt_tokens: u64,
+    pub completion_tokens: u64,
+    pub tool_calls: usize,
+    /// Time running tools on the server (queries + shaping the output).
+    pub tool_ms: u128,
+    /// Time inside DuckDB, as each query reported it.
+    pub query_ms: u64,
+    pub models: Vec<String>,
+}
+
 const MAX_HISTORY: usize = 20;
 const MAX_TEXT: usize = 4000;
 
@@ -110,6 +131,8 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
     let specs = tools::specs();
     let mut state = ToolState::default();
     let mut commented = false;
+    let started = std::time::Instant::now();
+    let mut stats = TurnStats::default();
     let question = request
         .messages
         .iter()
@@ -128,14 +151,25 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
 
     for step in 0..config.max_steps {
         trace.begin_step();
+        let llm_started = std::time::Instant::now();
         let outcome = llm::complete(&config, request.model.as_deref(), &messages, &specs, |delta: String| {
             let sender = sender.clone();
             async move { emit(&sender, "text-delta", json!({ "delta": delta })).await }
         })
         .await;
 
+        stats.llm_ms += llm_started.elapsed().as_millis();
+        stats.steps += 1;
         let (step_text, calls, model) = match outcome {
-            Ok(done) => (done.text, done.tool_calls, done.model),
+            Ok(done) => {
+                stats.llm_first_chunk_ms += done.first_chunk_ms;
+                stats.prompt_tokens += done.usage.prompt_tokens;
+                stats.completion_tokens += done.usage.completion_tokens;
+                if !stats.models.contains(&done.model) {
+                    stats.models.push(done.model.clone());
+                }
+                (done.text, done.tool_calls, done.model)
+            }
             Err(error) => {
                 trace.error(&error.to_string());
                 emit(&sender, "error", json!({ "message": error.to_string() })).await?;
@@ -172,15 +206,19 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
             )
             .await?;
 
-            let started = std::time::Instant::now();
+            let tool_started = std::time::Instant::now();
             let result = tools::execute(&call.function.name, args.clone(), &mut state).await;
+            let tool_ms = tool_started.elapsed().as_millis();
+            stats.tool_calls += 1;
+            stats.tool_ms += tool_ms;
+            stats.query_ms += result.ui["elapsedMs"].as_u64().unwrap_or(0);
             trace.tool(
                 &call.function.name,
                 &args,
                 result.is_error,
                 &result.model,
                 &result.ui,
-                started.elapsed().as_millis(),
+                tool_ms,
             );
             suggested |= call.function.name == "suggest_next_steps";
 
@@ -206,7 +244,10 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
         }
     }
 
-    trace.finish();
+    stats.total_ms = started.elapsed().as_millis();
+    let stats = serde_json::to_value(&stats).unwrap_or_default();
+    trace.finish(&stats);
+    emit(&sender, "stats", stats).await?;
     emit(&sender, "finish", json!({})).await
 }
 

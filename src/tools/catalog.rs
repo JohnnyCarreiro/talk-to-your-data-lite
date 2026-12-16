@@ -200,6 +200,33 @@ pub fn dimension_keys() -> Vec<&'static str> {
     DIMENSIONS.iter().map(|d| d.key).collect()
 }
 
+/// The catalog SQL laid out for reading (the "Show SQL" debug view): one clause per line,
+/// several statements separated by a blank line.
+pub fn display_sql(statements: &[String]) -> String {
+    const BREAKS: &[&str] = &[
+        " FROM ",
+        " LEFT JOIN ",
+        " JOIN ",
+        " WHERE ",
+        " GROUP BY ",
+        " HAVING ",
+        " ORDER BY ",
+        " LIMIT ",
+        " SELECT ",
+    ];
+    statements
+        .iter()
+        .map(|sql| {
+            let mut out = sql.split_whitespace().collect::<Vec<_>>().join(" ");
+            for b in BREAKS {
+                out = out.replace(b, &format!("\n{}", b.trim_start()));
+            }
+            out.replace(" AND ", "\n  AND ").replace("\n\n", "\n")
+        })
+        .collect::<Vec<_>>()
+        .join(";\n\n")
+}
+
 /// Optional filters shared by every catalog tool. Values become escaped SQL literals.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]

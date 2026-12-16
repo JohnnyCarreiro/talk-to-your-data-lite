@@ -155,8 +155,14 @@ browser ── POST /api/chat (SSE) ──▶ agent loop ──▶ LLM (OpenAI-c
   row cap and timeout; on an unknown column the model gets the real column list and retries
   (max 3 failures per answer).
 - **"Show SQL" is a debug view:** a switch in the top bar (off by default, saved in the
-  browser) reveals the SQL behind free-query charts. It is meant for developers and support,
-  not for business users; in a real product it sits behind a permission.
+  browser) reveals the SQL behind every chart, catalog tools included. It is meant for
+  developers and support, not for business users; in a real product it sits behind a
+  permission.
+- **"Show stats":** another switch adds a line under each answer: total time, LLM time and
+  steps, wait for the first chunk, tokens in/out, tool time and DuckDB time.
+- **Chart hints are checked:** for free SQL, the model's chart hint is fitted to the real
+  result columns (swapped axes, non-numeric measures, missing series) before it reaches the
+  UI; the model is told what was adjusted.
 - **Agent trace:** every turn prints its steps (model, tools, args, timings) to the server
   console and writes the full record, including the instructions sent, to
   `storage/app/traces/<timestamp>.json`.

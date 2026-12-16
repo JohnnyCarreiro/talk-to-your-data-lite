@@ -1,7 +1,9 @@
-import { AlertTriangle, Loader2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { AlertTriangle, Code2, Loader2 } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 
+import { useTalk } from '@/chat/context';
 import { cn } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 
 export function ToolCard({
     title,
@@ -9,24 +11,54 @@ export function ToolCard({
     children,
     footer,
     className,
+    sql,
 }: {
     title?: string;
     subtitle?: ReactNode;
     children: ReactNode;
     footer?: ReactNode;
     className?: string;
+    /** The SQL behind the card; shown only with the "Show SQL" debug switch on. */
+    sql?: string;
 }) {
+    const { t } = useI18n();
+    const { sqlVisible } = useTalk();
+    const [open, setOpen] = useState(false);
+    const canShow = sqlVisible && !!sql;
     return (
         <section className={cn('my-3 rounded-xl border border-rule bg-card p-4 shadow-lg shadow-black/30', className)}>
             {title && (
                 <header className="mb-3 flex items-baseline justify-between gap-3">
                     <h3 className="text-sm font-semibold tracking-tight text-fg">{title}</h3>
-                    {subtitle && <span className="text-xs text-muted">{subtitle}</span>}
+                    <span className="flex items-center gap-2 text-xs text-muted">
+                        {subtitle && <span>{subtitle}</span>}
+                        {canShow && (
+                            <button
+                                type="button"
+                                onClick={() => setOpen((o) => !o)}
+                                className={cn(
+                                    'inline-flex items-center gap-1 rounded border border-rule px-1.5 py-0.5 hover:bg-panel',
+                                    open && 'text-lilac',
+                                )}
+                            >
+                                <Code2 className="size-3" /> {t.showSql}
+                            </button>
+                        )}
+                    </span>
                 </header>
             )}
+            {canShow && open && <SqlBlock sql={sql} />}
             {children}
             {footer && <footer className="mt-3 border-t border-rule pt-2 text-[11px] text-muted">{footer}</footer>}
         </section>
+    );
+}
+
+export function SqlBlock({ sql }: { sql: string }) {
+    return (
+        <pre className="scrollbar-thin mb-3 max-h-56 overflow-auto rounded-lg border border-rule bg-bg p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-lilac">
+            {sql}
+        </pre>
     );
 }
 
