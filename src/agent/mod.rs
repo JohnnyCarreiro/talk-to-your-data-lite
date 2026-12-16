@@ -125,12 +125,51 @@ async fn emit(sender: &EventSender, name: &str, data: Value) -> laravel::Result<
     sender.send(Event::new(name.to_owned(), Json(data))).await
 }
 
+const NEXT_STEPS: &str = "suggest_next_steps";
+const HELD_NEXT_STEPS: &str = "{\"shown\":false,\"note\":\"Not shown yet. First write your comment on the results, \
+then call suggest_next_steps once, at the very end.\"}";
+
+/// Runs one tool call and streams it to the UI; returns what the model gets back.
+async fn run_tool(
+    sender: &EventSender,
+    trace: &mut Trace,
+    stats: &mut TurnStats,
+    state: &mut ToolState,
+    id: &str,
+    name: &str,
+    args: Value,
+) -> laravel::Result<String> {
+    emit(sender, "tool-call", json!({ "id": id, "name": name, "args": args })).await?;
+    let started = std::time::Instant::now();
+    let result = tools::execute(name, args.clone(), state).await;
+    let ms = started.elapsed().as_millis();
+    stats.tool_calls += 1;
+    stats.tool_ms += ms;
+    stats.query_ms += result.ui["elapsedMs"].as_u64().unwrap_or(0);
+    trace.tool(name, &args, result.is_error, &result.model, &result.ui, ms);
+    emit(
+        sender,
+        "tool-result",
+        json!({
+            "id": id,
+            "name": name,
+            "result": result.ui,
+            "isError": result.is_error,
+            "modelOutput": result.model,
+        }),
+    )
+    .await?;
+    Ok(result.model)
+}
+
 /// Runs the agent for one user message, streaming events to `sender`.
 pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -> laravel::Result<()> {
     let mut messages = to_llm_messages(&request);
     let specs = tools::specs();
     let mut state = ToolState::default();
     let mut commented = false;
+    let mut shown_next_steps = false;
+    let mut held_next_steps: Option<(String, Value)> = None;
     let started = std::time::Instant::now();
     let mut stats = TurnStats::default();
     let question = request
@@ -198,43 +237,22 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
         }
 
         let mut suggested = false;
-        for (call, (_, args)) in calls.iter().zip(parsed) {
-            emit(
-                &sender,
-                "tool-call",
-                json!({ "id": call.id, "name": call.function.name, "args": args }),
-            )
-            .await?;
-
-            let tool_started = std::time::Instant::now();
-            let result = tools::execute(&call.function.name, args.clone(), &mut state).await;
-            let tool_ms = tool_started.elapsed().as_millis();
-            stats.tool_calls += 1;
-            stats.tool_ms += tool_ms;
-            stats.query_ms += result.ui["elapsedMs"].as_u64().unwrap_or(0);
-            trace.tool(
-                &call.function.name,
-                &args,
-                result.is_error,
-                &result.model,
-                &result.ui,
-                tool_ms,
-            );
-            suggested |= call.function.name == "suggest_next_steps";
-
-            emit(
-                &sender,
-                "tool-result",
-                json!({
-                    "id": call.id,
-                    "name": call.function.name,
-                    "result": result.ui,
-                    "isError": result.is_error,
-                    "modelOutput": result.model,
-                }),
-            )
-            .await?;
-            messages.push(Message::tool(call.id.clone(), result.model));
+        for (call, (name, args)) in calls.iter().zip(parsed) {
+            // next steps asked for before the comment are written blind (the model has
+            // not seen the results yet) and get asked for again after the comment:
+            // hold them back and show them only if no better ones come
+            if name == NEXT_STEPS && !commented {
+                trace.tool(&name, &args, false, HELD_NEXT_STEPS, &json!({}), 0);
+                messages.push(Message::tool(call.id.clone(), HELD_NEXT_STEPS.to_owned()));
+                held_next_steps = Some((call.id.clone(), args));
+                continue;
+            }
+            let output = run_tool(&sender, &mut trace, &mut stats, &mut state, &call.id, &name, args).await?;
+            suggested |= name == NEXT_STEPS;
+            messages.push(Message::tool(call.id.clone(), output));
+        }
+        if suggested {
+            shown_next_steps = true;
         }
 
         // stop once the answer has a comment and next steps; otherwise one more call
@@ -242,6 +260,10 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
         if suggested && commented {
             break;
         }
+    }
+
+    if !shown_next_steps && let Some((id, args)) = held_next_steps {
+        run_tool(&sender, &mut trace, &mut stats, &mut state, &id, NEXT_STEPS, args).await?;
     }
 
     stats.total_ms = started.elapsed().as_millis();

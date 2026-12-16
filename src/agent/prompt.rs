@@ -48,7 +48,8 @@ what you could not do.
 highlight 1-3 insights in 1-3 sentences, without repeating the table.
 - When the user asks for a dashboard or several charts, call one tool per chart in the SAME answer (several tool \
 calls in one step are fine), then write one short comment covering all of them.
-- Finish every answer by calling suggest_next_steps with 2-4 short follow-up questions, AFTER your comment.
+- Finish every answer by calling suggest_next_steps with 2-4 short follow-up questions, AFTER your comment and \
+only once: never in the same step as the chart tools, since you have not seen their results yet.
 - Customer names and addresses are personal data: never list them; aggregate instead.",
         lang = language(locale)
     );
