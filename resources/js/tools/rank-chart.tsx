@@ -16,7 +16,7 @@ import { useTalk } from '@/chat/context';
 import { type Format, PALETTE, formatValue } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 
-import { axisProps, commonPrefix, gridProps, tooltipProps, truncate } from './charts-common';
+import { axisProps, commonPrefix, gridProps, tooltipProps, truncate, useNarrow } from './charts-common';
 import { Footer, ToolCard } from './tool-card';
 
 export type RankOutput = {
@@ -35,6 +35,8 @@ export type RankOutput = {
 export function RankChart({ output }: { output: RankOutput }) {
     const { t, locale } = useI18n();
     const { openDrilldown } = useTalk();
+    const narrow = useNarrow();
+    const variant = output.variant === 'bar' && narrow ? 'horizontal-bar' : output.variant;
     const rows = output.rows.map((r) => ({ ...r, value: Number(r.value) }));
     const drill = (label?: string) =>
         label &&
@@ -50,7 +52,7 @@ export function RankChart({ output }: { output: RankOutput }) {
     );
     const short = (v: unknown, max: number) =>
         truncate(String(v).startsWith(prefix) ? String(v).slice(prefix.length) : v, max);
-    const height = output.variant === 'horizontal-bar' ? Math.max(220, rows.length * 30) : 280;
+    const height = variant === 'horizontal-bar' ? Math.max(220, rows.length * 30) : 280;
 
     return (
         <ToolCard
@@ -61,7 +63,7 @@ export function RankChart({ output }: { output: RankOutput }) {
         >
             <div style={{ height }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    {output.variant === 'pie' ? (
+                    {variant === 'pie' ? (
                         <PieChart>
                             <Pie
                                 data={rows}
@@ -84,7 +86,7 @@ export function RankChart({ output }: { output: RankOutput }) {
                             </Pie>
                             <Tooltip {...tooltipProps(output.format, locale)} />
                         </PieChart>
-                    ) : output.variant === 'treemap' ? (
+                    ) : variant === 'treemap' ? (
                         <Treemap
                             data={rows.map((r, i) => ({
                                 name: r.label,
@@ -97,16 +99,16 @@ export function RankChart({ output }: { output: RankOutput }) {
                             onClick={(node) => drill((node as { name?: string }).name)}
                             content={<TreemapCell format={output.format} locale={locale} />}
                         />
-                    ) : output.variant === 'horizontal-bar' ? (
+                    ) : variant === 'horizontal-bar' ? (
                         <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 24 }}>
                             <CartesianGrid {...gridProps} horizontal={false} vertical />
                             <XAxis type="number" {...axisProps} tickFormatter={fmt} />
                             <YAxis
                                 type="category"
                                 dataKey="label"
-                                width={150}
+                                width={narrow ? 110 : 150}
                                 {...axisProps}
-                                tickFormatter={(v) => short(v, 22)}
+                                tickFormatter={(v) => short(v, narrow ? 16 : 22)}
                             />
                             <Tooltip {...tooltipProps(output.format, locale)} />
                             <Bar

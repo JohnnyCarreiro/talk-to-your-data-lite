@@ -23,7 +23,7 @@ import { PALETTE, asText, cn } from '@/lib/format';
 import { useTalk } from '@/chat/context';
 import { useI18n } from '@/lib/i18n';
 
-import { axisProps, gridProps, truncate } from './charts-common';
+import { axisProps, gridProps, truncate, useNarrow } from './charts-common';
 import { Footer, SqlBlock, ToolCard, ToolError } from './tool-card';
 
 type Chart = { type: string; x: string; y: string[]; series?: string | null };
@@ -116,7 +116,7 @@ export function SqlResult({ output }: { output: SqlOutput }) {
 }
 
 function SqlChart({
-    kind,
+    kind: requested,
     chart,
     records,
     locale,
@@ -126,6 +126,8 @@ function SqlChart({
     records: Record<string, unknown>[];
     locale: string;
 }) {
+    const narrow = useNarrow();
+    const kind = requested === 'bar' && narrow ? 'horizontal-bar' : requested;
     const fmt = fmtNum(locale);
     const { data, keys } = pivot(records, chart);
     const tooltip = {

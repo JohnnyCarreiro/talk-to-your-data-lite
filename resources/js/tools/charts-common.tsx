@@ -1,4 +1,20 @@
+import { useEffect, useState } from 'react';
+
 import { type Format, asText, formatValue } from '@/lib/format';
+
+const NARROW = '(max-width: 639px)';
+
+/** True on phone-width screens, where vertical bars get unreadable labels. */
+export function useNarrow(): boolean {
+    const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(NARROW).matches);
+    useEffect(() => {
+        const query = window.matchMedia(NARROW);
+        const update = () => setNarrow(query.matches);
+        query.addEventListener('change', update);
+        return () => query.removeEventListener('change', update);
+    }, []);
+    return narrow;
+}
 
 export const axisProps = {
     stroke: '#a8a8b3',
