@@ -59,8 +59,47 @@ pub fn specs() -> Vec<ToolSpec> {
     ]
 }
 
+/// Filter keys a model sometimes puts next to `filters` instead of inside it.
+const FILTER_KEYS: [&str; 10] = [
+    "yearFrom",
+    "yearTo",
+    "countries",
+    "stores",
+    "categories",
+    "subcategories",
+    "brands",
+    "customerContinents",
+    "exclude",
+    "channel",
+];
+
+/// Moves stray filter keys into `filters`, so `{"channel":"stores"}` is not silently ignored.
+fn lift_filters(mut args: Value) -> Value {
+    let Some(map) = args.as_object_mut() else { return args };
+    let stray: Vec<(String, Value)> = FILTER_KEYS
+        .iter()
+        .filter_map(|key| map.remove(*key).map(|value| ((*key).to_owned(), value)))
+        .collect();
+    if stray.is_empty() {
+        return args;
+    }
+    let filters = map
+        .entry("filters")
+        .or_insert_with(|| Value::Object(Default::default()));
+    if let Some(filters) = filters.as_object_mut() {
+        for (key, value) in stray {
+            filters.entry(key).or_insert(value);
+        }
+    }
+    args
+}
+
 pub async fn execute(name: &str, args: Value, state: &mut ToolState) -> ToolResult {
     let warehouse = Warehouse::from_env();
+    let args = match name {
+        "kpi_summary" | "rank_by" | "trend_over_time" | "compare_scatter" => lift_filters(args),
+        _ => args,
+    };
     match name {
         "kpi_summary" => with_input(args, async |i| charts::kpi_summary(&warehouse, i).await).await,
         "rank_by" => with_input(args, async |i| charts::rank_by(&warehouse, i).await).await,
@@ -118,5 +157,23 @@ mod tests {
         for spec in specs() {
             assert_eq!(spec.parameters["type"], "object", "{}", spec.name);
         }
+    }
+}
+
+#[cfg(test)]
+mod lift_tests {
+    use serde_json::json;
+
+    use super::lift_filters;
+
+    #[test]
+    fn stray_filter_keys_move_into_filters() {
+        let args = lift_filters(json!({ "dimension": "store", "channel": "stores", "filters": { "yearFrom": 2024 } }));
+        assert_eq!(
+            args,
+            json!({ "dimension": "store", "filters": { "yearFrom": 2024, "channel": "stores" } })
+        );
+        let untouched = json!({ "dimension": "store", "filters": { "channel": "online" } });
+        assert_eq!(lift_filters(untouched.clone()), untouched);
     }
 }
