@@ -48,7 +48,7 @@ function TopBar() {
         <TalkContext.Consumer>
             {(talk) =>
                 talk && (
-                    <header className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3">
+                    <header className="flex items-center justify-between gap-4 border-b border-rule px-4 py-3 sm:px-5">
                         <div className="flex items-center gap-3">
                             <span className="font-display text-sm font-bold tracking-tight">
                                 Consoli<span className="text-brand">Dados</span>
@@ -61,7 +61,7 @@ function TopBar() {
                                 aria-label={t.model}
                                 value={talk.model}
                                 onChange={(e) => talk.setModel(e.target.value)}
-                                className="max-w-56 rounded-lg border border-rule bg-card px-2 py-1.5 text-fg outline-none"
+                                className="hidden max-w-56 rounded-lg border border-rule bg-card px-2 py-1.5 text-fg outline-none md:block"
                             >
                                 {talk.models.map((m) => (
                                     <option key={m} value={m}>
@@ -80,7 +80,7 @@ function TopBar() {
                             </select>
                             <label
                                 title={t.sqlToggleHint}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rule px-2 py-1.5 text-muted select-none hover:text-fg"
+                                className="hidden cursor-pointer items-center gap-1.5 rounded-lg md:inline-flex border border-rule px-2 py-1.5 text-muted select-none hover:text-fg"
                             >
                                 <input
                                     type="checkbox"
@@ -92,7 +92,7 @@ function TopBar() {
                             </label>
                             <label
                                 title={t.statsToggleHint}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rule px-2 py-1.5 text-muted select-none hover:text-fg"
+                                className="hidden cursor-pointer items-center gap-1.5 rounded-lg md:inline-flex border border-rule px-2 py-1.5 text-muted select-none hover:text-fg"
                             >
                                 <input
                                     type="checkbox"
@@ -106,9 +106,10 @@ function TopBar() {
                                 type="button"
                                 onClick={talk.reset}
                                 disabled={talk.isRunning}
+                                aria-label={t.newChat}
                                 className="inline-flex items-center gap-1 rounded-lg border border-rule px-2 py-1.5 text-muted hover:text-fg disabled:opacity-40"
                             >
-                                <RotateCcw className="size-3" /> {t.newChat}
+                                <RotateCcw className="size-3" /> <span className="hidden sm:inline">{t.newChat}</span>
                             </button>
                         </div>
                     </header>
