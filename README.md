@@ -149,10 +149,17 @@ browser ── POST /api/chat (SSE) ──▶ agent loop ──▶ LLM (OpenAI-c
 - **Generative UI:** each tool has a React component with the same name. The UI gets every
   row; the model only gets a short summary — fewer tokens and fewer invented numbers.
 - **Closed vocabulary:** catalog tools take enum keys (metrics, dimensions, filters); the SQL
-  fragments live in code.
+  fragments live in code. Filters include and exclude (`exclude.subcategories`, `channel:
+  "stores"`), so "the same dashboard, without X" reuses the same tools and the same charts.
 - **Free SQL with guardrails:** single SELECT, read-only DuckDB with external access off,
   row cap and timeout; on an unknown column the model gets the real column list and retries
   (max 3 failures per answer).
+- **"Show SQL" is a debug view:** a switch in the top bar (off by default, saved in the
+  browser) reveals the SQL behind free-query charts. It is meant for developers and support,
+  not for business users; in a real product it sits behind a permission.
+- **Agent trace:** every turn prints its steps (model, tools, args, timings) to the server
+  console and writes the full record, including the instructions sent, to
+  `storage/app/traces/<timestamp>.json`.
 - **Self-describing schema:** table and column descriptions are DuckDB `COMMENT`s.
 - **Our own chat engine:** SSE protocol, history and state are ours; assistant-ui only
   renders.

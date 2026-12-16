@@ -78,6 +78,18 @@ function TopBar() {
                                 <option value="en">EN</option>
                                 <option value="pt-BR">PT</option>
                             </select>
+                            <label
+                                title={t.sqlToggleHint}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rule px-2 py-1.5 text-muted select-none hover:text-fg"
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={talk.sqlVisible}
+                                    onChange={(e) => talk.setSqlVisible(e.target.checked)}
+                                    className="accent-brand"
+                                />
+                                {t.sqlToggle}
+                            </label>
                             <button
                                 type="button"
                                 onClick={talk.reset}

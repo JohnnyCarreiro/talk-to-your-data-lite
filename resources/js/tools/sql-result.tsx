@@ -22,6 +22,7 @@ import {
 } from 'recharts';
 
 import { PALETTE, asText, cn } from '@/lib/format';
+import { useTalk } from '@/chat/context';
 import { useI18n } from '@/lib/i18n';
 
 import { axisProps, gridProps, truncate } from './charts-common';
@@ -69,6 +70,7 @@ function pivot(records: Record<string, unknown>[], chart: Chart) {
 
 export function SqlResult({ output }: { output: SqlOutput }) {
     const { t, locale } = useI18n();
+    const { sqlVisible } = useTalk();
     const [showSql, setShowSql] = useState(false);
 
     if (!output.ok) {
@@ -77,7 +79,7 @@ export function SqlResult({ output }: { output: SqlOutput }) {
                 <ToolError
                     message={`${output.gaveUp ? t.sqlGaveUp : `${t.sqlAttempt} ${output.attempt}`}: ${output.error ?? ''}`}
                 />
-                <SqlBlock sql={output.sql} />
+                {sqlVisible && <SqlBlock sql={output.sql} />}
             </div>
         );
     }
@@ -92,13 +94,15 @@ export function SqlResult({ output }: { output: SqlOutput }) {
         <ToolCard
             title={output.title}
             subtitle={
-                <button
-                    type="button"
-                    onClick={() => setShowSql((s) => !s)}
-                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-panel"
-                >
-                    <Code2 className="size-3" /> {t.showSql}
-                </button>
+                sqlVisible && (
+                    <button
+                        type="button"
+                        onClick={() => setShowSql((s) => !s)}
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-panel"
+                    >
+                        <Code2 className="size-3" /> {t.showSql}
+                    </button>
+                )
             }
             footer={
                 <Footer
@@ -113,7 +117,7 @@ export function SqlResult({ output }: { output: SqlOutput }) {
                 />
             }
         >
-            {showSql && <SqlBlock sql={output.sql} />}
+            {sqlVisible && showSql && <SqlBlock sql={output.sql} />}
             {kind === 'table' ? (
                 <DataTable columns={columns} rows={output.rows ?? []} locale={locale} />
             ) : kind === 'kpi' ? (

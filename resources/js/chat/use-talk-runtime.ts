@@ -67,6 +67,14 @@ export function useTalkRuntime({ models }: { models: string[] }) {
     const [locale, setLocale] = useState<string>(() =>
         typeof navigator !== 'undefined' && navigator.language.startsWith('pt') ? 'pt-BR' : 'en',
     );
+    // the SQL behind free-query charts: a debug/support view, off unless someone turns it on
+    const [sqlVisible, setSqlVisibleState] = useState<boolean>(
+        () => typeof localStorage !== 'undefined' && localStorage.getItem('talk:show-sql') === '1',
+    );
+    const setSqlVisible = useCallback((on: boolean) => {
+        setSqlVisibleState(on);
+        localStorage.setItem('talk:show-sql', on ? '1' : '0');
+    }, []);
     const clicks = useRef<UiClick[]>([]);
     const abort = useRef<AbortController | null>(null);
 
@@ -165,12 +173,14 @@ export function useTalkRuntime({ models }: { models: string[] }) {
             locale,
             setLocale,
             isRunning,
+            sqlVisible,
+            setSqlVisible,
             reset: () => setMessages([]),
             remember: (click: UiClick) => {
                 clicks.current = [...clicks.current, click].slice(-5);
             },
         }),
-        [send, model, models, locale, isRunning],
+        [send, model, models, locale, isRunning, sqlVisible, setSqlVisible],
     );
 
     return { runtime, controls };

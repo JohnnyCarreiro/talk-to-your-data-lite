@@ -212,6 +212,22 @@ pub struct Filters {
     pub subcategories: Vec<String>,
     pub brands: Vec<String>,
     pub customer_continents: Vec<String>,
+    /// Values to leave out; same keys as the inclusion lists.
+    pub exclude: Exclusions,
+    /// Sales channel: `online` (the online store only) or `stores` (physical stores only).
+    pub channel: Option<String>,
+}
+
+/// Values to leave out of every query (e.g. "without the online store", "without Movie DVD").
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Exclusions {
+    pub countries: Vec<String>,
+    pub stores: Vec<String>,
+    pub categories: Vec<String>,
+    pub subcategories: Vec<String>,
+    pub brands: Vec<String>,
+    pub customer_continents: Vec<String>,
 }
 
 const MAX_VALUES: usize = 20;
@@ -222,13 +238,21 @@ fn literal(value: &str) -> String {
 }
 
 fn in_list(column: &str, values: &[String]) -> Option<String> {
+    list(column, "IN", values)
+}
+
+fn not_in_list(column: &str, values: &[String]) -> Option<String> {
+    list(column, "NOT IN", values)
+}
+
+fn list(column: &str, op: &str, values: &[String]) -> Option<String> {
     let values: Vec<String> = values
         .iter()
         .filter(|v| !v.trim().is_empty())
         .take(MAX_VALUES)
         .map(|v| literal(v.trim()))
         .collect();
-    (!values.is_empty()).then(|| format!("{column} IN ({})", values.join(", ")))
+    (!values.is_empty()).then(|| format!("{column} {op} ({})", values.join(", ")))
 }
 
 impl Filters {
@@ -247,6 +271,18 @@ impl Filters {
         clauses.extend(in_list("p.SubCategoryName", &self.subcategories));
         clauses.extend(in_list("p.Brand", &self.brands));
         clauses.extend(in_list("c.Continent", &self.customer_continents));
+        let ex = &self.exclude;
+        clauses.extend(not_in_list("st.CountryName", &ex.countries));
+        clauses.extend(not_in_list("st.Description", &ex.stores));
+        clauses.extend(not_in_list("p.CategoryName", &ex.categories));
+        clauses.extend(not_in_list("p.SubCategoryName", &ex.subcategories));
+        clauses.extend(not_in_list("p.Brand", &ex.brands));
+        clauses.extend(not_in_list("c.Continent", &ex.customer_continents));
+        match self.channel.as_deref().map(str::to_ascii_lowercase).as_deref() {
+            Some("online") => clauses.push("st.CountryName = 'Online'".into()),
+            Some("stores" | "store" | "physical" | "offline") => clauses.push("st.CountryName <> 'Online'".into()),
+            _ => {}
+        }
         if clauses.is_empty() {
             String::new()
         } else {
@@ -269,7 +305,24 @@ impl Filters {
                 "categories": list("Product categories, e.g. [\"Computers\"]"),
                 "subcategories": list("Product subcategories"),
                 "brands": list("Product brands"),
-                "customerContinents": list("Customer continents: Europe, North America, Australia")
+                "customerContinents": list("Customer continents: Europe, North America, Australia"),
+                "exclude": {
+                    "type": "object",
+                    "description": "Values to LEAVE OUT (\"without X\", \"excluding X\"). Same keys as above.",
+                    "properties": {
+                        "countries": list("Store countries to exclude"),
+                        "stores": list("Store names to exclude"),
+                        "categories": list("Product categories to exclude"),
+                        "subcategories": list("Product subcategories to exclude, e.g. [\"Movie DVD\"]"),
+                        "brands": list("Product brands to exclude"),
+                        "customerContinents": list("Customer continents to exclude")
+                    }
+                },
+                "channel": {
+                    "type": "string",
+                    "enum": ["online", "stores"],
+                    "description": "online = only the online store; stores = only physical stores (\"without online\")"
+                }
             }
         })
     }
@@ -289,6 +342,22 @@ mod tests {
         assert_eq!(
             filters.where_sql(),
             "WHERE year(s.OrderDate) >= 2020 AND st.CountryName IN ('O''Brien land')"
+        );
+    }
+
+    #[test]
+    fn exclusions_and_channel_become_not_in() {
+        let filters = Filters {
+            exclude: Exclusions {
+                subcategories: vec!["Movie DVD".into()],
+                ..Default::default()
+            },
+            channel: Some("stores".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            filters.where_sql(),
+            "WHERE p.SubCategoryName NOT IN ('Movie DVD') AND st.CountryName <> 'Online'"
         );
     }
 
