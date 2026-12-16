@@ -248,6 +248,7 @@ function SqlChart({
                                     dataKey={chart.x}
                                     {...axisProps}
                                     width={140}
+                                    interval={0}
                                     tickFormatter={(v) => truncate(v, 20)}
                                 />
                             </>
