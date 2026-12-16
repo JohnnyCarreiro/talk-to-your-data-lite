@@ -5,6 +5,7 @@
 //! receives a short summary (`model_output`) — fewer tokens and fewer invented numbers.
 
 mod prompt;
+mod trace;
 
 pub use prompt::system as system_prompt;
 
@@ -15,6 +16,7 @@ use serde_json::{Value, json};
 
 use crate::llm::{self, LlmConfig, Message, ToolCall};
 use crate::tools::{self, ToolState};
+use trace::Trace;
 
 /// One chat turn sent by the browser.
 #[derive(Debug, Clone, Deserialize)]
@@ -108,8 +110,24 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
     let specs = tools::specs();
     let mut state = ToolState::default();
     let mut commented = false;
+    let question = request
+        .messages
+        .iter()
+        .rev()
+        .find(|m| m.role == "user")
+        .map(|m| m.text.as_str())
+        .unwrap_or_default();
+    let system = messages[0].content.clone().unwrap_or_default();
+    let mut trace = Trace::start(
+        question,
+        request.locale.as_deref().unwrap_or("en"),
+        request.model.as_deref(),
+        &system,
+        &specs,
+    );
 
     for step in 0..config.max_steps {
+        trace.begin_step();
         let outcome = llm::complete(&config, request.model.as_deref(), &messages, &specs, |delta: String| {
             let sender = sender.clone();
             async move { emit(&sender, "text-delta", json!({ "delta": delta })).await }
@@ -119,10 +137,21 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
         let (step_text, calls, model) = match outcome {
             Ok(done) => (done.text, done.tool_calls, done.model),
             Err(error) => {
+                trace.error(&error.to_string());
                 emit(&sender, "error", json!({ "message": error.to_string() })).await?;
                 break;
             }
         };
+        let parsed: Vec<(String, Value)> = calls
+            .iter()
+            .map(|c| {
+                (
+                    c.function.name.clone(),
+                    serde_json::from_str(&c.function.arguments).unwrap_or(json!({})),
+                )
+            })
+            .collect();
+        trace.llm(&model, &step_text, &parsed);
         if step == 0 {
             emit(&sender, "model", json!({ "model": model })).await?;
         }
@@ -135,8 +164,7 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
         }
 
         let mut suggested = false;
-        for call in &calls {
-            let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or(json!({}));
+        for (call, (_, args)) in calls.iter().zip(parsed) {
             emit(
                 &sender,
                 "tool-call",
@@ -144,7 +172,16 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
             )
             .await?;
 
-            let result = tools::execute(&call.function.name, args, &mut state).await;
+            let started = std::time::Instant::now();
+            let result = tools::execute(&call.function.name, args.clone(), &mut state).await;
+            trace.tool(
+                &call.function.name,
+                &args,
+                result.is_error,
+                &result.model,
+                &result.ui,
+                started.elapsed().as_millis(),
+            );
             suggested |= call.function.name == "suggest_next_steps";
 
             emit(
@@ -169,6 +206,7 @@ pub async fn run(request: ChatRequest, config: LlmConfig, sender: EventSender) -
         }
     }
 
+    trace.finish();
     emit(&sender, "finish", json!({})).await
 }
 
