@@ -170,6 +170,12 @@ browser ── POST /api/chat (SSE) ──▶ agent loop ──▶ LLM (OpenAI-c
 - **Our own chat engine:** SSE protocol, history and state are ours; assistant-ui only
   renders.
 
+## Architecture docs
+
+- [Requirements + architecture](docs/talk-to-your-data-lite/architecture/srs+sad.md): what the demo does, the HTTP/SSE surface, modules and dataflow
+- [Decisions (ADRs)](docs/talk-to-your-data-lite/architecture/adrs/README.md): stack, DuckDB, GenUI tools, free models, SQL guardrails, drill-down, debug views, traces
+- [Threat model](docs/talk-to-your-data-lite/architecture/threat-model.md): what the SQL guardrails defend against, and what they don't
+
 ## Scripts
 
 | Command | What it does |

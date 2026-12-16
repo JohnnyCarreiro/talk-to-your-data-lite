@@ -13,7 +13,14 @@ ADRs capture decisions that have lasting structural consequences. Short, dated, 
 
 | # | Title | Status | Milestone / Sprint |
 |---|-------|--------|----------------|
-| 0001 | <e.g. "Choose Rust as the implementation language"> | Draft | 0 |
+| [0001](0001-laravel-rust-single-app.md) | Laravel Rust single app with Inertia + React | Accepted | bootstrap |
+| [0002](0002-duckdb-read-only-warehouse.md) | DuckDB in-process warehouse over Contoso V2 | Accepted | bootstrap |
+| [0003](0003-genui-tool-equals-component.md) | Generative UI: tool name = component, catalog first, free SQL as fallback | Accepted | bootstrap |
+| [0004](0004-openai-compatible-free-models.md) | OpenAI-compatible client, free models with fallback and stream timeouts | Accepted | bootstrap |
+| [0005](0005-read-only-sql-guardrails.md) | Guardrails in code for model-written SQL | Accepted | bootstrap |
+| [0006](0006-drilldown-without-llm.md) | Chart-click drill-down without the LLM | Accepted | bootstrap |
+| [0007](0007-debug-views-off-by-default.md) | SQL view and per-answer stats as switches, off by default | Accepted | bootstrap |
+| [0008](0008-per-turn-trace-files.md) | Per-turn agent trace to the console and to JSON files | Accepted | bootstrap |
 
 ## Template
 

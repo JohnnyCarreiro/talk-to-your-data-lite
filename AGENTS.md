@@ -31,7 +31,7 @@ This project follows the conventions in `docs/talk-to-your-data-lite/architectur
   - [ ] `architecture/frds/` (medium+) — flat files `frd-<slug>.md`, per-functionality "what" (child of an SDD, 1:1 with a Feature). Absorbed into the SDD at prototype/small.
   - [ ] `roadmap/01-milestones/` — delivery groupings (Milestone : SDD = 1 : N) + `roadmap/archived/` for delivered work.
   - [ ] `architecture/data-model.md` — see promotion trigger (versioned migrations, etc.)
-  - [ ] `architecture/threat-model.md` — required if untrusted input or sensitive data
+  - [x] `architecture/threat-model.md` — required if untrusted input or sensitive data
   - [ ] `dev-pipeline/` — required when 3+ contributors edit shared docs
 
 **RPA is a mental discipline, not files** — Research → Plan → Act produces exactly one artifact per node (the flat `sdd-<slug>.md`, the flat `frd-<slug>.md`, or the Feature's code + `README.md`). No `research.md`/`plan.md`/`act.md` by default; durable decisions go to an ADR. (Rare-audit exception: one `research.md` next to a node for audit/sensitive handoff — RARE; see playbook §23.)
