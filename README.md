@@ -8,6 +8,27 @@ Built with **Laravel Rust** (Rust + Inertia/React/TypeScript), **DuckDB** over t
 **Contoso V2** retail dataset (1M orders, 2.3M order lines, 2016–2025) and free
 OpenAI-compatible LLMs (NVIDIA Nemotron via OpenRouter).
 
+![One question, a whole dashboard: KPI cards and a monthly trend](docs/media/desktop-02-dashboard-kpis-trend.jpg)
+
+▶ **[Watch the 55-second demo](docs/media/demo.mp4)**: question → dashboard → drill-down → follow-up with
+the AI's own SQL (LLM waits sped up, captions in English).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Drill-down panel for one store](docs/media/desktop-04-drilldown.jpg) | ![Follow-up answered with the model's own SQL](docs/media/desktop-05-followup-free-sql.jpg) |
+| **Drill-down:** click a bar, get the details straight from DuckDB, no LLM call | **Follow-ups keep the context;** outside the catalog the agent writes its own read-only SQL |
+| ![SQL view over a chart](docs/media/desktop-06-sql-view.jpg) | ![Trend chart and the per-answer stats line](docs/media/desktop-07-sql-trend-stats.jpg) |
+| **Show SQL:** the exact query behind every chart (a support view, off by default) | **Show stats:** LLM time, tokens and DuckDB time for each answer |
+
+<p align="center">
+  <img src="docs/media/mobile-05-drilldown.jpg" width="250" alt="Drill-down on a phone">
+  <img src="docs/media/mobile-04-ranking-summary.jpg" width="250" alt="Ranking and summary on a phone">
+  <img src="docs/media/mobile-03-self-correction.jpg" width="250" alt="The agent fixing a failed step">
+</p>
+<p align="center"><em>On a phone · the last one shows self-correction: a step fails, the agent reads the error and redoes it</em></p>
+
 ## Try these prompts
 
 The welcome screen has one card per dashboard below; you can also paste them in the chat.
