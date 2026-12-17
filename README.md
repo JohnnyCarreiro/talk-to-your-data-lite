@@ -170,6 +170,15 @@ browser ── POST /api/chat (SSE) ──▶ agent loop ──▶ LLM (OpenAI-c
 - **Our own chat engine:** SSE protocol, history and state are ours; assistant-ui only
   renders.
 
+## Not in this demo (yet)
+
+This is a demo of the Generative UI experience, not a product. It has no login, users or saved
+conversations, and it runs only on the bundled DuckDB dataset. **Roles and permissions** (each user sees
+only their rows and columns), **personal-data masking per role** and **connectors** to PostgreSQL, MySQL,
+SQL Server or BigQuery are the roadmap of the full version, which will be derived from this repo. What the
+demo already enforces in code: read-only SQL, one SELECT per call, row cap and timeout, and a block on
+personal-data columns.
+
 ## Architecture docs
 
 - [Requirements + architecture](docs/talk-to-your-data-lite/architecture/srs+sad.md): what the demo does, the HTTP/SSE surface, modules and dataflow
